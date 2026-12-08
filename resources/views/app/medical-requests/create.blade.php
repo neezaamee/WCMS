@@ -7,7 +7,7 @@
                 <h5 class="mb-0">Create Medical Request</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ route('medical-requests.store') }}">
+                <form id="medical-request-form" method="POST" action="{{ route('medical-requests.store') }}">
                     @csrf
                     @if (auth()->user()->is_department_user || auth()->user()->staff)
                         <div class="alert alert-info">
@@ -89,7 +89,7 @@
                     @endif
 
                     <div class="d-flex justify-content-end">
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" id="submit-request-btn" class="btn btn-primary">
                             {{ __('Submit Request') }}
                         </button>
                     </div>
@@ -215,6 +215,21 @@
                             })
                             .catch(error => console.error('Error:', error));
                     }
+                });
+            }
+
+            // Prevent accidental double submissions on slow connections
+            const requestForm = document.getElementById('medical-request-form');
+            const submitBtn = document.getElementById('submit-request-btn');
+            if (requestForm && submitBtn) {
+                requestForm.addEventListener('submit', function(e) {
+                    if (submitBtn.dataset.submitting === 'true') {
+                        e.preventDefault();
+                        return false;
+                    }
+                    submitBtn.dataset.submitting = 'true';
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Submitting...';
                 });
             }
         });
