@@ -34,30 +34,101 @@ class RoleDashboardController extends Controller
 
     private function getSuperAdminData()
     {
-        $data = [
-            'totalUsers' => \App\Models\User::count(),
-            'totalRoles' => \Spatie\Permission\Models\Role::count(),
-            'totalLogs' => \Spatie\Activitylog\Models\Activity::count(),
-            'totalBackups' => 0,
-        ];
+        $today = today();
+        $totalBackups = 0;
+        $lastBackupAt = null;
 
         try {
             $backupPath = storage_path('app/backups');
             if (is_dir($backupPath)) {
-                $data['totalBackups'] = count(glob($backupPath . '/*'));
+                $files = glob($backupPath . '/*') ?: [];
+                $totalBackups = count($files);
+                if ($totalBackups > 0) {
+                    $latestMtime = max(array_map('filemtime', $files));
+                    $lastBackupAt = \Carbon\Carbon::createFromTimestamp($latestMtime)->diffForHumans();
+                }
             }
         } catch (\Exception $e) {}
 
-        return $data;
+        $medicalToday = MedicalRequest::whereDate('created_at', $today)->count();
+        $medicalPaidToday = MedicalRequest::whereDate('created_at', $today)->where('payment_status', 'paid')->count();
+        $medicalEntertainedToday = MedicalRequest::whereDate('doctor_action_at', $today)->whereIn('status', ['passed', 'failed'])->count();
+
+        $challansToday = \App\Models\Challan::whereDate('created_at', $today)->count();
+        $boundedTotal = \App\Models\Challan::bounded()->count();
+        $releasedToday = \App\Models\Challan::whereDate('released_at', $today)->count();
+
+        $warningsToday = \App\Models\Warning::whereDate('created_at', $today)->count();
+        $warningsTotal = \App\Models\Warning::count();
+
+        $revenueToday = \App\Models\Payment::where('status', 'success')->whereDate('paid_at', $today)->sum('amount');
+        $revenueMonth = \App\Models\Payment::where('status', 'success')->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)->sum('amount');
+
+        $centerSummaryToday = \App\Models\MedicalCenter::query()
+            ->withCount([
+                'medicalRequests as requests_today_count' => fn($q) => $q->whereDate('created_at', $today),
+                'medicalRequests as entertained_today_count' => fn($q) => $q->whereDate('doctor_action_at', $today)->whereIn('status', ['passed', 'failed']),
+                'medicalRequests as pending_paid_count' => fn($q) => $q->where('status', 'pending')->where('payment_status', 'paid'),
+            ])
+            ->orderByDesc('requests_today_count')
+            ->take(8)
+            ->get();
+
+        return [
+            'medicalToday' => $medicalToday,
+            'medicalPaidToday' => $medicalPaidToday,
+            'medicalEntertainedToday' => $medicalEntertainedToday,
+            'challansToday' => $challansToday,
+            'boundedTotal' => $boundedTotal,
+            'releasedToday' => $releasedToday,
+            'warningsToday' => $warningsToday,
+            'warningsTotal' => $warningsTotal,
+            'revenueToday' => $revenueToday,
+            'revenueMonth' => $revenueMonth,
+            'totalUsers' => \App\Models\User::count(),
+            'totalRoles' => \Spatie\Permission\Models\Role::count(),
+            'totalCenters' => \App\Models\MedicalCenter::count(),
+            'totalStaff' => \App\Models\Staff::count(),
+            'totalLogs' => \Spatie\Activitylog\Models\Activity::count(),
+            'logsToday' => \Spatie\Activitylog\Models\Activity::whereDate('created_at', $today)->count(),
+            'totalBackups' => $totalBackups,
+            'lastBackupAt' => $lastBackupAt,
+            'centerSummaryToday' => $centerSummaryToday,
+            'recentLogs' => \Spatie\Activitylog\Models\Activity::with('causer')->latest()->take(8)->get(),
+        ];
     }
 
     private function getAdminData()
     {
+        $today = today();
+
+        $centerReadiness = \App\Models\MedicalCenter::query()
+            ->withCount([
+                'medicalRequests as pending_paid_count' => fn($q) => $q->where('status', 'pending')->where('payment_status', 'paid'),
+                'medicalRequests as entertained_today_count' => fn($q) => $q->whereDate('doctor_action_at', $today)->whereIn('status', ['passed', 'failed']),
+                'medicalRequests as requests_today_count' => fn($q) => $q->whereDate('created_at', $today),
+            ])
+            ->orderByDesc('pending_paid_count')
+            ->take(8)
+            ->get();
+
         return [
             'totalCenters' => \App\Models\MedicalCenter::count(),
             'totalStaff' => \App\Models\Staff::count(),
-            'totalRequests' => \App\Models\MedicalRequest::count(),
-            'recentLogs' => \Spatie\Activitylog\Models\Activity::latest()->take(5)->get(),
+            'activePostings' => \App\Models\StaffPosting::where('status', 'active')->count(),
+            'unlinkedStaff' => \App\Models\Staff::unlinked()->count(),
+            'totalRequests' => MedicalRequest::count(),
+            'requestsToday' => MedicalRequest::whereDate('created_at', $today)->count(),
+            'paidToday' => MedicalRequest::whereDate('created_at', $today)->where('payment_status', 'paid')->count(),
+            'todayCollection' => \App\Models\Payment::where('status', 'success')->whereDate('paid_at', $today)->sum('amount'),
+            'totalDumpingPoints' => \App\Models\DumpingPoint::count(),
+            'boundedVehicles' => \App\Models\Challan::bounded()->count(),
+            'challansToday' => \App\Models\Challan::whereDate('created_at', $today)->count(),
+            'warningsToday' => \App\Models\Warning::whereDate('created_at', $today)->count(),
+            'warningsThisMonth' => \App\Models\Warning::whereMonth('created_at', now()->month)->whereYear('created_at', now()->year)->count(),
+            'totalCitizens' => Citizen::count(),
+            'centerReadiness' => $centerReadiness,
+            'recentLogs' => \Spatie\Activitylog\Models\Activity::with('causer')->latest()->take(6)->get(),
         ];
     }
 
@@ -108,7 +179,13 @@ class RoleDashboardController extends Controller
             'pendingPaid' => 0,
             'passedThisMonth' => 0,
             'failedThisMonth' => 0,
-            'recentRequests' => collect(),
+            'myTodayTotal' => 0,
+            'myTodayPassed' => 0,
+            'myTodayFailed' => 0,
+            'myMonthTotal' => 0,
+            'myMonthPassRate' => 0,
+            'actionableQueue' => collect(),
+            'myRecentDecisions' => collect(),
             'medicalCenter' => null,
             'cityName' => 'N/A',
         ];
@@ -120,11 +197,50 @@ class RoleDashboardController extends Controller
 
             $baseQuery = MedicalRequest::where('medical_center_id', $medicalCenterId);
 
+            // Center Queue & Monthly Totals
             $data['pendingUnpaid'] = (clone $baseQuery)->where('status', 'pending')->where('payment_status', 'unpaid')->count();
             $data['pendingPaid'] = (clone $baseQuery)->where('status', 'pending')->where('payment_status', 'paid')->count();
             $data['passedThisMonth'] = (clone $baseQuery)->where('status', 'passed')->whereMonth('doctor_action_at', now()->month)->whereYear('doctor_action_at', now()->year)->count();
             $data['failedThisMonth'] = (clone $baseQuery)->where('status', 'failed')->whereMonth('doctor_action_at', now()->month)->whereYear('doctor_action_at', now()->year)->count();
-            $data['recentRequests'] = (clone $baseQuery)->with('citizen')->latest()->take(10)->get();
+
+            // Personal Doctor Stats (Today & This Month)
+            $myTodayQuery = (clone $baseQuery)
+                ->where('doctor_action_by', $user->id)
+                ->whereDate('doctor_action_at', today())
+                ->whereIn('status', ['passed', 'failed']);
+
+            $data['myTodayPassed'] = (clone $myTodayQuery)->where('status', 'passed')->count();
+            $data['myTodayFailed'] = (clone $myTodayQuery)->where('status', 'failed')->count();
+            $data['myTodayTotal'] = $data['myTodayPassed'] + $data['myTodayFailed'];
+
+            $myMonthQuery = (clone $baseQuery)
+                ->where('doctor_action_by', $user->id)
+                ->whereMonth('doctor_action_at', now()->month)
+                ->whereYear('doctor_action_at', now()->year)
+                ->whereIn('status', ['passed', 'failed']);
+
+            $myMonthPassed = (clone $myMonthQuery)->where('status', 'passed')->count();
+            $myMonthTotal = (clone $myMonthQuery)->count();
+            $data['myMonthTotal'] = $myMonthTotal;
+            $data['myMonthPassRate'] = $myMonthTotal > 0 ? round(($myMonthPassed / $myMonthTotal) * 100, 1) : 0;
+
+            // Oldest-first actionable queue (Paid & Pending)
+            $data['actionableQueue'] = (clone $baseQuery)
+                ->where('status', 'pending')
+                ->where('payment_status', 'paid')
+                ->with('citizen')
+                ->oldest()
+                ->take(10)
+                ->get();
+
+            // My Recent Decisions
+            $data['myRecentDecisions'] = (clone $baseQuery)
+                ->where('doctor_action_by', $user->id)
+                ->whereIn('status', ['passed', 'failed'])
+                ->with('citizen')
+                ->orderByDesc('doctor_action_at')
+                ->take(8)
+                ->get();
         }
 
         return $data;
@@ -305,11 +421,64 @@ class RoleDashboardController extends Controller
 
     private function getAccountantData()
     {
+        $today = today();
+        $month = now()->month;
+        $year = now()->year;
+
+        $successBase = \App\Models\Payment::where('status', 'success');
+
+        $todayRevenue = (clone $successBase)->whereDate('paid_at', $today)->sum('amount');
+        $todayCount = (clone $successBase)->whereDate('paid_at', $today)->count();
+        $monthlyRevenue = (clone $successBase)->whereMonth('paid_at', $month)->whereYear('paid_at', $year)->sum('amount');
+        $totalRevenue = (clone $successBase)->sum('amount');
+
+        $todayMedicalRevenue = (clone $successBase)->whereDate('paid_at', $today)->whereNotNull('medical_request_id')->sum('amount');
+        $todayChallanRevenue = (clone $successBase)->whereDate('paid_at', $today)->whereNotNull('challan_id')->sum('amount');
+        $monthlyMedicalRevenue = (clone $successBase)->whereMonth('paid_at', $month)->whereYear('paid_at', $year)->whereNotNull('medical_request_id')->sum('amount');
+        $monthlyChallanRevenue = (clone $successBase)->whereMonth('paid_at', $month)->whereYear('paid_at', $year)->whereNotNull('challan_id')->sum('amount');
+
+        $unpaidMedicalAmount = MedicalRequest::where('payment_status', 'unpaid')->sum('amount');
+        $unpaidChallanAmount = \App\Models\Challan::where('payment_status', 'unpaid')->sum('fine_amount');
+
+        $pendingRefunds = \App\Models\Refund::where('status', 'pending')->count();
+        $pendingRefundAmount = \App\Models\Refund::where('status', 'pending')->sum('amount');
+
+        $failedTodayCount = \App\Models\Payment::where('status', 'failed')->whereDate('created_at', $today)->count();
+        $failedTotalCount = \App\Models\Payment::where('status', 'failed')->count();
+
+        $methodBreakdown = (clone $successBase)
+            ->whereMonth('paid_at', $month)
+            ->whereYear('paid_at', $year)
+            ->get()
+            ->groupBy('payment_method')
+            ->map(function ($items, $method) {
+                return [
+                    'method' => $method ?: 'unknown',
+                    'count' => $items->count(),
+                    'total' => $items->sum('amount'),
+                ];
+            })
+            ->sortByDesc('total')
+            ->values();
+
         return [
-            'totalRevenue' => \App\Models\Payment::where('status', 'success')->sum('amount'),
-            'monthlyRevenue' => \App\Models\Payment::where('status', 'success')->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)->sum('amount'),
-            'pendingRefunds' => \App\Models\Refund::where('status', 'pending')->count(),
-            'recentPayments' => \App\Models\Payment::latest()->take(10)->get(),
+            'todayRevenue' => $todayRevenue,
+            'todayCount' => $todayCount,
+            'monthlyRevenue' => $monthlyRevenue,
+            'totalRevenue' => $totalRevenue,
+            'todayMedicalRevenue' => $todayMedicalRevenue,
+            'todayChallanRevenue' => $todayChallanRevenue,
+            'monthlyMedicalRevenue' => $monthlyMedicalRevenue,
+            'monthlyChallanRevenue' => $monthlyChallanRevenue,
+            'unpaidMedicalAmount' => $unpaidMedicalAmount,
+            'unpaidChallanAmount' => $unpaidChallanAmount,
+            'unpaidReceivables' => $unpaidMedicalAmount + $unpaidChallanAmount,
+            'pendingRefunds' => $pendingRefunds,
+            'pendingRefundAmount' => $pendingRefundAmount,
+            'failedTodayCount' => $failedTodayCount,
+            'failedTotalCount' => $failedTotalCount,
+            'methodBreakdown' => $methodBreakdown,
+            'recentPayments' => (clone $successBase)->with(['medicalRequest', 'challan'])->orderByDesc('paid_at')->take(10)->get(),
         ];
     }
 

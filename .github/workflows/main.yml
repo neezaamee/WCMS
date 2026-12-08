@@ -1,8 +1,5 @@
 name: Deploy to cPanel via FTP
 on:
-  push:
-    branches:
-      - home-laptop-red
   workflow_dispatch:
 
 jobs:
