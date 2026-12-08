@@ -9,6 +9,7 @@ use App\Models\Province;
 use App\Models\Citizen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use App\Services\BarcodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -39,11 +40,14 @@ class MedicalRequestController extends Controller
                   ->orWhereHas('creator', function ($uQuery) use ($search) {
                       $uQuery->where('name', 'like', "%{$search}%")
                              ->orWhere('email', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('doctorActionBy', function ($dQuery) use ($search) {
+                      $dQuery->where('name', 'like', "%{$search}%");
                   });
             });
         }
 
-        $eagerLoads = ['citizen.user', 'medicalCenter.circle', 'creator.roles', 'latestPayment'];
+        $eagerLoads = ['citizen.user', 'medicalCenter.circle', 'creator.roles', 'doctorActionBy', 'latestPayment'];
 
         // Apply Role-Based Constraints
         if ($user->hasRole('citizen')) {
@@ -154,30 +158,57 @@ class MedicalRequestController extends Controller
             $medicalCenterId = $request->medical_center_id;
         }
 
-        // Get City ID from Medical Center
-        $center = MedicalCenter::find($medicalCenterId);
-        $cityId = $center?->circle?->city_id;
+        // Prevent concurrent/double submissions for the same citizen at the same center
+        $lock = Cache::lock("medical_request_create_{$citizenId}_{$medicalCenterId}", 10);
 
-        // Generate PSID via BankService
-        $medicalFee = config('fees.medical', 200);
-        $psid = \App\Services\BankService::generatePsid('MEDICAL', $medicalFee, $cityId);
-        
-        // Ensure uniqueness (though very unlikely to collide with 18 digits + time)
-        while(MedicalRequest::where('psid', $psid)->exists()){
-             $psid = \App\Services\BankService::generatePsid('MEDICAL', $medicalFee, $cityId);
+        $medicalRequest = $lock->block(5, function () use ($citizenId, $medicalCenterId, $user) {
+            $recentDuplicate = MedicalRequest::where('citizen_id', $citizenId)
+                ->where('medical_center_id', $medicalCenterId)
+                ->where('status', 'pending')
+                ->where('payment_status', 'unpaid')
+                ->whereBetween('created_at', [now()->startOfDay(), now()->endOfDay()])
+                ->latest()
+                ->first();
+
+            if ($recentDuplicate) {
+                return ['duplicate' => true, 'record' => $recentDuplicate];
+            }
+
+            // Get City ID from Medical Center
+            $center = MedicalCenter::find($medicalCenterId);
+            $cityId = $center?->circle?->city_id;
+
+            // Generate PSID via BankService
+            $medicalFee = config('fees.medical', 200);
+            $psid = \App\Services\BankService::generatePsid('MEDICAL', $medicalFee, $cityId);
+
+            // Ensure uniqueness (though very unlikely to collide with 18 digits + time)
+            while (MedicalRequest::where('psid', $psid)->exists()) {
+                $psid = \App\Services\BankService::generatePsid('MEDICAL', $medicalFee, $cityId);
+            }
+
+            $created = MedicalRequest::create([
+                'citizen_id' => $citizenId,
+                'medical_center_id' => $medicalCenterId,
+                'status' => 'pending',
+                'payment_status' => 'unpaid',
+                'psid' => $psid,
+                'amount' => $medicalFee, // From central fees config
+                'created_by' => $user->id,
+            ]);
+
+            return ['duplicate' => false, 'record' => $created];
+        });
+
+        if ($medicalRequest['duplicate']) {
+            return redirect()
+                ->route('medical-requests.show', $medicalRequest['record']->id)
+                ->with('success', 'An unpaid pending medical request for this citizen already exists for today. Showing the existing request (1Bill PSID: ' . $medicalRequest['record']->psid . ').');
         }
 
-        $medicalRequest = MedicalRequest::create([
-            'citizen_id' => $citizenId,
-            'medical_center_id' => $medicalCenterId,
-            'status' => 'pending',
-            'payment_status' => 'unpaid',
-            'psid' => $psid,
-            'amount' => $medicalFee, // From central fees config
-            'created_by' => $user->id,
-        ]);
-
-        return redirect()->route('medical-requests.show', $medicalRequest->id)->with('success', 'Medical request created successfully. 1Bill PSID: ' . $psid);
+        return redirect()
+            ->route('medical-requests.show', $medicalRequest['record']->id)
+            ->with('success', 'Medical request created successfully. 1Bill PSID: ' . $medicalRequest['record']->psid);
     }
 
     /**

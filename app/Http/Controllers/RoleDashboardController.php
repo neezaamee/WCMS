@@ -17,7 +17,7 @@ class RoleDashboardController extends Controller
             'super_admin' => $this->getSuperAdminData(),
             'admin'       => $this->getAdminData(),
             'doctor'      => $this->getDoctorData(),
-            'medical_assistant' => $this->getDoctorData(),
+            'medical_assistant' => $this->getMedicalAssistantData(),
             'cto'         => $this->getCTOData(),
             'lifter_challan_officer' => $this->getLifterChallanOfficerData(),
             'warning_officer' => $this->getWarningOfficerData(),
@@ -125,6 +125,127 @@ class RoleDashboardController extends Controller
             $data['passedThisMonth'] = (clone $baseQuery)->where('status', 'passed')->whereMonth('doctor_action_at', now()->month)->whereYear('doctor_action_at', now()->year)->count();
             $data['failedThisMonth'] = (clone $baseQuery)->where('status', 'failed')->whereMonth('doctor_action_at', now()->month)->whereYear('doctor_action_at', now()->year)->count();
             $data['recentRequests'] = (clone $baseQuery)->with('citizen')->latest()->take(10)->get();
+        }
+
+        return $data;
+    }
+
+    private function getMedicalAssistantData()
+    {
+        $user = Auth::user();
+        $staff = $user->staff ?? null;
+
+        $data = [
+            'todayTotal' => 0,
+            'todayPaid' => 0,
+            'todayUnpaid' => 0,
+            'todayEntertained' => 0,
+            'todayPassed' => 0,
+            'todayFailed' => 0,
+            'todayCollection' => 0,
+            'pendingUnpaid' => 0,
+            'pendingPaid' => 0,
+            'passedThisMonth' => 0,
+            'failedThisMonth' => 0,
+            'passRateThisMonth' => 0,
+            'doctorStatsToday' => collect(),
+            'recentRequests' => collect(),
+            'medicalCenter' => null,
+            'cityName' => 'N/A',
+        ];
+
+        if ($staff && $staff->activeDoctorPosting && $staff->activeDoctorPosting->medical_center_id) {
+            $medicalCenterId = $staff->activeDoctorPosting->medical_center_id;
+            $data['medicalCenter'] = $staff->activeDoctorPosting->medicalCenter;
+            $data['cityName'] = $data['medicalCenter']?->circle?->city?->name ?? 'N/A';
+
+            $baseQuery = MedicalRequest::where('medical_center_id', $medicalCenterId);
+
+            // Queue & Monthly KPIs
+            $data['pendingUnpaid'] = (clone $baseQuery)->where('status', 'pending')->where('payment_status', 'unpaid')->count();
+            $data['pendingPaid'] = (clone $baseQuery)->where('status', 'pending')->where('payment_status', 'paid')->count();
+            $data['passedThisMonth'] = (clone $baseQuery)->where('status', 'passed')->whereMonth('doctor_action_at', now()->month)->whereYear('doctor_action_at', now()->year)->count();
+            $data['failedThisMonth'] = (clone $baseQuery)->where('status', 'failed')->whereMonth('doctor_action_at', now()->month)->whereYear('doctor_action_at', now()->year)->count();
+
+            $monthlyTotal = $data['passedThisMonth'] + $data['failedThisMonth'];
+            $data['passRateThisMonth'] = $monthlyTotal > 0 ? round(($data['passedThisMonth'] / $monthlyTotal) * 100, 1) : 0;
+
+            // Today's KPIs
+            $todayCreated = (clone $baseQuery)->whereDate('created_at', today());
+            $data['todayTotal'] = (clone $todayCreated)->count();
+            $data['todayPaid'] = (clone $todayCreated)->where('payment_status', 'paid')->count();
+            $data['todayUnpaid'] = (clone $todayCreated)->where('payment_status', 'unpaid')->count();
+
+            $data['todayCollection'] = \App\Models\Payment::where('status', 'success')
+                ->whereDate('paid_at', today())
+                ->whereHas('medicalRequest', function ($q) use ($medicalCenterId) {
+                    $q->where('medical_center_id', $medicalCenterId);
+                })
+                ->sum('amount');
+
+            // Today's entertained requests by doctors at this center
+            $todayEntertainedRequests = (clone $baseQuery)
+                ->whereNotNull('doctor_action_by')
+                ->whereDate('doctor_action_at', today())
+                ->whereIn('status', ['passed', 'failed'])
+                ->with('doctorActionBy')
+                ->get();
+
+            $data['todayPassed'] = $todayEntertainedRequests->where('status', 'passed')->count();
+            $data['todayFailed'] = $todayEntertainedRequests->where('status', 'failed')->count();
+            $data['todayEntertained'] = $todayEntertainedRequests->count();
+
+            // Build per-doctor stats for today (include all active doctors posted at this center + any doctor who acted today)
+            $doctorMap = [];
+
+            $postedDoctors = \App\Models\StaffPosting::where('medical_center_id', $medicalCenterId)
+                ->where('status', 'active')
+                ->whereHas('staff.user', function ($q) {
+                    $q->role('doctor');
+                })
+                ->with('staff.user')
+                ->get();
+
+            foreach ($postedDoctors as $posting) {
+                $docUser = $posting->staff?->user;
+                if ($docUser) {
+                    $doctorMap[$docUser->id] = [
+                        'doctor_id' => $docUser->id,
+                        'doctor_name' => $docUser->name,
+                        'passed' => 0,
+                        'failed' => 0,
+                        'total' => 0,
+                        'last_action_at' => null,
+                    ];
+                }
+            }
+
+            foreach ($todayEntertainedRequests->groupBy('doctor_action_by') as $doctorId => $items) {
+                $first = $items->first();
+                $doctorName = $first->doctorActionBy?->name ?? 'Unknown Doctor';
+                $passed = $items->where('status', 'passed')->count();
+                $failed = $items->where('status', 'failed')->count();
+                $lastActionAt = $items->max('doctor_action_at');
+
+                $doctorMap[$doctorId] = [
+                    'doctor_id' => $doctorId,
+                    'doctor_name' => $doctorName,
+                    'passed' => $passed,
+                    'failed' => $failed,
+                    'total' => $passed + $failed,
+                    'last_action_at' => $lastActionAt,
+                ];
+            }
+
+            $data['doctorStatsToday'] = collect($doctorMap)
+                ->sortByDesc('total')
+                ->values();
+
+            $data['recentRequests'] = (clone $baseQuery)
+                ->with(['citizen', 'doctorActionBy'])
+                ->latest()
+                ->take(10)
+                ->get();
         }
 
         return $data;

@@ -68,6 +68,7 @@
                         @endif
                         <th class="white-space-nowrap">Payment</th>
                         <th class="white-space-nowrap">Status</th>
+                        <th class="white-space-nowrap">Doctor</th>
                         <th class="text-end pe-3 white-space-nowrap" style="width: 1%;">Actions</th>
                     </tr>
                 </thead>
@@ -76,7 +77,7 @@
                         <tr>
                             <td class="text-muted fw-bold ps-3 white-space-nowrap">{{ $loop->iteration + ($requests->currentPage() - 1) * $requests->perPage() }}</td>
                             <td>
-                                <div class="fw-bold text-dark">{{ $request->citizen->full_name ?? 'N/A' }}</div>
+                                <div class="fw-bold text-dark">{{ $request->citizen?->full_name ? \Illuminate\Support\Str::title($request->citizen->full_name) : 'N/A' }}</div>
                                 <div class="d-flex align-items-center gap-2 mt-1">
                                     <small class="text-muted font-monospace">{{ $request->citizen->cnic ?? '' }}</small>
                                     {{--@if($request->citizen?->phone)
@@ -138,6 +139,16 @@
                                     <span class="badge badge-soft-warning text-warning fs--2">
                                         <i class="fas fa-hourglass-half me-1"></i>Pending
                                     </span>
+                                @endif
+                            </td>
+                            <td class="white-space-nowrap">
+                                @if($request->doctorActionBy)
+                                    <div class="fw-semi-bold text-900">{{ \Illuminate\Support\Str::title($request->doctorActionBy->name) }}</div>
+                                    @if($request->doctor_action_at)
+                                        <small class="text-500 fs--2">{{ $request->doctor_action_at->format('d/m/Y h:i A') }}</small>
+                                    @endif
+                                @else
+                                    <span class="text-400 fs--2">—</span>
                                 @endif
                             </td>
                             <td class="text-end pe-3 white-space-nowrap">
@@ -219,7 +230,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ auth()->user()->hasRole('super_admin') ? 9 : 8 }}" class="text-center p-5 text-muted">
+                            <td colspan="{{ auth()->user()->hasRole('super_admin') ? 10 : 9 }}" class="text-center p-5 text-muted">
                                 <i class="fas fa-notes-medical fa-2x mb-3 d-block opacity-25"></i>
                                 No medical requests found.
                             </td>
