@@ -434,6 +434,13 @@ Route::middleware(['auth', 'role:super_admin|admin'])->group(function () {
     Route::post('/backups/restore/{filename}', [App\Http\Controllers\BackupController::class, 'restore'])->name('backups.restore');
 });
 
+// System Migrations & Cache Maintenance (Strictly Super Admin ONLY)
+Route::middleware(['auth', 'role:super_admin'])->prefix('system/migrations')->name('system.migrations.')->group(function () {
+    Route::get('/', [App\Http\Controllers\SystemMigrationController::class, 'index'])->name('index');
+    Route::post('/run', [App\Http\Controllers\SystemMigrationController::class, 'run'])->name('run');
+    Route::post('/clear-cache', [App\Http\Controllers\SystemMigrationController::class, 'clearCache'])->name('clear-cache');
+});
+
 /* Route::middleware(['auth', 'role:super_admin'])->prefix('admin')->group(function () {
     // Dashboard overview
     Route::get('/locations', [LocationController::class, 'index'])->name('admin.locations');

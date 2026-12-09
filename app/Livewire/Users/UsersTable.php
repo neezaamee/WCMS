@@ -282,14 +282,19 @@ class UsersTable extends Component
             });
         }
 
+        $hasActiveCol = \Illuminate\Support\Facades\Schema::hasColumn('users', 'is_active');
+
         $stats = [
             'total' => (clone $baseQuery)->count(),
-            'active' => (clone $baseQuery)->where('is_active', true)->count(),
-            'inactive' => (clone $baseQuery)->where('is_active', false)->count(),
+            'active' => $hasActiveCol ? (clone $baseQuery)->where('is_active', true)->count() : (clone $baseQuery)->count(),
+            'inactive' => $hasActiveCol ? (clone $baseQuery)->where('is_active', false)->count() : 0,
             'unverified' => (clone $baseQuery)->whereNull('email_verified_at')->count(),
         ];
 
         $sortField = in_array($this->sortField, self::ALLOWED_SORT_FIELDS, true) ? $this->sortField : 'name';
+        if ($sortField === 'is_active' && ! $hasActiveCol) {
+            $sortField = 'name';
+        }
 
         $query = (clone $baseQuery)->with('roles')
             ->when($this->search, function ($q) {
@@ -303,8 +308,8 @@ class UsersTable extends Component
             ->when($this->roleFilter, function ($q) {
                 $q->whereHas('roles', fn($r) => $r->where('name', $this->roleFilter));
             })
-            ->when($this->statusFilter === 'active', fn($q) => $q->where('is_active', true))
-            ->when($this->statusFilter === 'inactive', fn($q) => $q->where('is_active', false))
+            ->when($hasActiveCol && $this->statusFilter === 'active', fn($q) => $q->where('is_active', true))
+            ->when($hasActiveCol && $this->statusFilter === 'inactive', fn($q) => $q->where('is_active', false))
             ->when($this->statusFilter === 'unverified', fn($q) => $q->whereNull('email_verified_at'));
 
         $users = $query->orderBy($sortField, $this->sortDirection)

@@ -36,6 +36,7 @@ class RolePermissionSeeder extends Seeder
             'permissions' => ['view', 'create', 'edit', 'delete'],
             'logs' => ['view', 'audit'],
             'backups' => ['view', 'create', 'download', 'delete'],
+            'migrations' => ['view', 'run', 'cache-clear'],
             'settings' => ['view', 'edit'],
             'profile' => ['view', 'edit', 'password'],
         ];
