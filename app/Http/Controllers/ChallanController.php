@@ -55,9 +55,24 @@ class ChallanController extends Controller
                   ->orWhere('vehicle_number', 'LIKE', "%{$search}%")
                   ->orWhere('violator_name', 'LIKE', "%{$search}%")
                   ->orWhere('violator_cnic', 'LIKE', "%{$search}%")
-                  ->orWhere('violation_name', 'LIKE', "%{$search}%");
+                  ->orWhere('violation_name', 'LIKE', "%{$search}%")
+                  ->orWhereHas('officer', function ($oq) use ($search) {
+                      $oq->where('name', 'LIKE', "%{$search}%");
+                  })
+                  ->orWhereHas('dumpingPoint', function ($dq) use ($search) {
+                      $dq->where('name', 'LIKE', "%{$search}%");
+                  });
             });
         }
+
+        // Role-scoped summary stats before status filter
+        $stats = [
+            'total' => (clone $query)->count(),
+            'unpaid' => (clone $query)->where('payment_status', 'unpaid')->count(),
+            'paid' => (clone $query)->where('payment_status', 'paid')->count(),
+            'bounded' => (clone $query)->where('status', '!=', 'released')->count(),
+            'released' => (clone $query)->where('status', 'released')->count(),
+        ];
 
         // Quick status filter
         $filter = $request->query('filter', 'all');
@@ -71,9 +86,11 @@ class ChallanController extends Controller
             $query->where('status', '!=', 'released');
         }
 
-        $challans = $query->orderBy($sortBy, $sortDir)->paginate($perPage);
-            
-        return view('app.challans.index', compact('challans'));
+        $challans = $query->with(['officer.staff.rank', 'dumpingPoint', 'pickUpPoint', 'latestPayment'])
+            ->orderBy($sortBy, $sortDir)
+            ->paginate($perPage);
+
+        return view('app.challans.index', compact('challans', 'stats'));
     }
 
     // create() and store() have been moved to App\Livewire\Challans\Create

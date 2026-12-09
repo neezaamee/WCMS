@@ -61,6 +61,16 @@ class Challan extends Model
         return $this->belongsTo(PickUpPoint::class);
     }
 
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function latestPayment()
+    {
+        return $this->hasOne(Payment::class)->where('status', 'success')->latestOfMany();
+    }
+
     public function isPaid()
     {
         return $this->payment_status === 'paid';

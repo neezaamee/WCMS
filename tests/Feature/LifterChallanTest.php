@@ -116,4 +116,61 @@ class LifterChallanTest extends TestCase
         $response->assertSessionHas('success');
         $this->assertEquals('released', $challan->fresh()->status);
     }
+
+    public function test_challans_table_shows_date_officer_for_admin_and_paid_timestamp()
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $province = Province::create(['name' => 'Punjab', 'slug' => 'PB']);
+        $city = City::create(['province_id' => $province->id, 'name' => 'Faisalabad', 'slug' => 'fsd', 'is_active' => true]);
+        $circle = Circle::create(['city_id' => $city->id, 'name' => 'Civil Lines', 'slug' => 'cl']);
+        $dumpingPoint = DumpingPoint::create(['circle_id' => $circle->id, 'name' => 'Dumping Yard 1', 'location' => 'Main']);
+        $pickUpPoint = PickUpPoint::create(['dumping_point_id' => $dumpingPoint->id, 'name' => 'Gate 1']);
+
+        $superAdmin = User::factory()->create(['name' => 'Chief Admin']);
+        $superAdmin->assignRole('super_admin');
+
+        $officer = User::factory()->create(['name' => 'officer bilal']);
+        $officer->assignRole('lifter_challan_officer');
+
+        $challan = Challan::create([
+            'officer_id' => $officer->id,
+            'dumping_point_id' => $dumpingPoint->id,
+            'pick_up_point_id' => $pickUpPoint->id,
+            'violator_name' => 'ali hassan',
+            'violator_cnic' => '3310012345671',
+            'violator_mobile' => '03001234567',
+            'vehicle_type' => 'car',
+            'vehicle_number' => 'FSD-9090',
+            'violation_name' => 'No Parking',
+            'fine_amount' => 2000,
+            'status' => 'paid',
+            'payment_status' => 'paid',
+            'psid' => '111787477101226001000999',
+        ]);
+
+        \App\Models\Payment::create([
+            'challan_id' => $challan->id,
+            'psid' => $challan->psid,
+            'transaction_id' => 'TXN-CHALLAN-1',
+            'amount' => 2000,
+            'payment_method' => 'bank_transfer',
+            'status' => 'success',
+            'paid_at' => now()->setTime(14, 35),
+        ]);
+
+        // Super Admin sees Challan Date, Challaning Officer, and Paid timestamp
+        $adminResponse = $this->actingAs($superAdmin)->get(route('challans.index'));
+        $adminResponse->assertStatus(200);
+        $adminResponse->assertSee('Challan Date');
+        $adminResponse->assertSee('Challaning Officer');
+        $adminResponse->assertSee('Officer Bilal');
+        $adminResponse->assertSee('Ali Hassan');
+        $adminResponse->assertSee('02:35 PM');
+
+        // Officer does NOT see Challaning Officer column
+        $officerResponse = $this->actingAs($officer)->get(route('challans.index'));
+        $officerResponse->assertStatus(200);
+        $officerResponse->assertDontSee('Challaning Officer');
+    }
 }
