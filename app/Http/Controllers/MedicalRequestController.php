@@ -47,6 +47,18 @@ class MedicalRequestController extends Controller
             });
         }
 
+        // Apply Quick Status Filter
+        $filter = $request->query('filter', 'all');
+        if ($filter === 'ready') {
+            $query->where('payment_status', 'paid')->where('status', 'pending');
+        } elseif ($filter === 'passed') {
+            $query->where('status', 'passed');
+        } elseif ($filter === 'failed') {
+            $query->where('status', 'failed');
+        } elseif ($filter === 'unpaid') {
+            $query->where('payment_status', 'unpaid');
+        }
+
         $eagerLoads = ['citizen.user', 'medicalCenter.circle', 'creator.roles', 'doctorActionBy', 'latestPayment'];
 
         // Apply Role-Based Constraints
@@ -216,17 +228,72 @@ class MedicalRequestController extends Controller
      */
     public function update(Request $request, MedicalRequest $medicalRequest)
     {
-        $request->validate([
+        $user = Auth::user();
+
+        if (! $user->hasRole(['doctor', 'super_admin'])) {
+            abort(403, 'Unauthorized to update examination status.');
+        }
+
+        $isSuperAdmin = $user->hasRole('super_admin');
+        $isOverride = $medicalRequest->status !== 'pending';
+
+        if ($isOverride && ! $isSuperAdmin) {
+            return redirect()->back()->with('error', 'Only Super Admin can modify an already finalized examination status.');
+        }
+
+        $rules = [
             'action' => 'required|in:passed,failed',
+        ];
+
+        if ($isSuperAdmin && $isOverride) {
+            $rules['reason'] = 'required|string|min:5|max:500';
+        }
+
+        $validated = $request->validate($rules, [
+            'reason.required' => 'Please provide a clear audit reason for changing the medical status.',
+            'reason.min' => 'Audit reason must be at least 5 characters.',
         ]);
 
         if ($medicalRequest->payment_status !== 'paid') {
             return redirect()->back()->with('error', 'Cannot action unpaid requests.');
         }
 
+        $oldStatus = $medicalRequest->status;
+        $newStatus = $validated['action'];
+
+        if ($oldStatus === $newStatus) {
+            return redirect()->back()->with('error', "Medical request is already marked as {$newStatus}.");
+        }
+
+        if ($isSuperAdmin && $isOverride) {
+            $originalDoctorId = $medicalRequest->doctor_action_by;
+
+            // Preserve original doctor attribution if already set; only update status
+            $medicalRequest->update([
+                'status' => $newStatus,
+                'doctor_action_by' => $originalDoctorId ?? $user->id,
+                'doctor_action_at' => $medicalRequest->doctor_action_at ?? now(),
+            ]);
+
+            activity()
+                ->causedBy($user)
+                ->performedOn($medicalRequest)
+                ->withProperties([
+                    'psid' => $medicalRequest->psid,
+                    'old_status' => $oldStatus,
+                    'new_status' => $newStatus,
+                    'reason' => trim($validated['reason']),
+                    'original_doctor_id' => $originalDoctorId,
+                    'ip' => $request->ip(),
+                ])
+                ->log("Super Admin changed medical status from {$oldStatus} to {$newStatus}");
+
+            return redirect()->back()->with('success', "Medical status updated from {$oldStatus} to {$newStatus} and recorded in the audit log.");
+        }
+
         $medicalRequest->update([
-            'status' => $request->action,
-            'doctor_action_by' => Auth::id(),
+            'status' => $newStatus,
+            'doctor_action_by' => $user->id,
             'doctor_action_at' => now(),
         ]);
 
@@ -293,7 +360,13 @@ class MedicalRequestController extends Controller
 
         $barcodeSvg = BarcodeService::getCode39Svg($medicalRequest->psid, 45, 1.1, 2.6);
 
-        return view('app.medical-requests.show', compact('medicalRequest', 'barcodeSvg'));
+        $auditHistory = \Spatie\Activitylog\Models\Activity::forSubject($medicalRequest)
+            ->with('causer')
+            ->latest()
+            ->take(10)
+            ->get();
+
+        return view('app.medical-requests.show', compact('medicalRequest', 'barcodeSvg', 'auditHistory'));
     }
 
     /**

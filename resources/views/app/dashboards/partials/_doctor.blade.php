@@ -102,23 +102,39 @@
                             <td class="align-middle font-monospace fs--2 text-700">{{ $request->psid }}</td>
                             <td class="align-middle text-muted fs--2">{{ $request->created_at->diffForHumans() }}</td>
                             <td class="align-middle text-end pe-3 white-space-nowrap">
-                                <a href="{{ route('medical-requests.show', $request->id) }}" class="btn btn-falcon-default btn-sm me-1" title="View Details">
-                                    <span class="fas fa-eye text-info"></span>
-                                </a>
-                                <form action="{{ route('medical-requests.update', $request->id) }}" method="POST" class="d-inline">
-                                    @csrf @method('PUT')
-                                    <input type="hidden" name="action" value="passed">
-                                    <button type="submit" class="btn btn-falcon-success btn-sm me-1" title="Pass Exam">
+                                <div class="d-inline-flex align-items-center gap-2">
+                                    <button
+                                        type="button"
+                                        class="btn btn-success btn-sm px-2 py-1 fs--2 fw-semi-bold"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#doctorDashDecisionModal"
+                                        data-url="{{ route('medical-requests.update', $request->id) }}"
+                                        data-action="passed"
+                                        data-citizen="{{ $request->citizen?->full_name ? \Illuminate\Support\Str::title($request->citizen->full_name) : 'N/A' }}"
+                                        data-cnic="{{ $request->citizen->cnic ?? 'N/A' }}"
+                                        data-psid="{{ $request->psid }}"
+                                        title="Pass Exam"
+                                    >
                                         <span class="fas fa-check me-1"></span>Pass
                                     </button>
-                                </form>
-                                <form action="{{ route('medical-requests.update', $request->id) }}" method="POST" class="d-inline">
-                                    @csrf @method('PUT')
-                                    <input type="hidden" name="action" value="failed">
-                                    <button type="submit" class="btn btn-falcon-danger btn-sm" title="Fail Exam">
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-danger btn-sm px-2 py-1 fs--2 fw-semi-bold"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#doctorDashDecisionModal"
+                                        data-url="{{ route('medical-requests.update', $request->id) }}"
+                                        data-action="failed"
+                                        data-citizen="{{ $request->citizen?->full_name ? \Illuminate\Support\Str::title($request->citizen->full_name) : 'N/A' }}"
+                                        data-cnic="{{ $request->citizen->cnic ?? 'N/A' }}"
+                                        data-psid="{{ $request->psid }}"
+                                        title="Fail Exam"
+                                    >
                                         <span class="fas fa-times me-1"></span>Fail
                                     </button>
-                                </form>
+                                    <a href="{{ route('medical-requests.show', $request->id) }}" class="btn btn-falcon-default btn-sm px-2 py-1 ms-1" title="View Details">
+                                        <span class="fas fa-eye text-info"></span>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -178,3 +194,97 @@
         </x-falcon.card>
     </div>
 </div>
+
+{{-- Doctor Dashboard Decision Confirmation Modal --}}
+<div class="modal fade" id="doctorDashDecisionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="doctorDashDecisionForm" method="POST" action="" class="modal-content border-0 shadow-lg">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="action" id="doctorDashDecisionAction" value="">
+
+            <div class="modal-header py-3" id="doctorDashDecisionHeader">
+                <h5 class="modal-title fw-bold text-white">
+                    <i class="fas fa-stethoscope me-2"></i>Confirm Medical Examination Decision
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <div class="text-center mb-3">
+                    <span id="doctorDashDecisionBadge" class="badge fs-0 px-3 py-2 rounded-pill"></span>
+                </div>
+                <div class="p-3 rounded bg-100 border fs--1 mb-3">
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-600">Citizen Name</span>
+                        <strong class="text-dark" id="dashModalCitizenName">—</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-600">CNIC</span>
+                        <span class="font-monospace fw-semi-bold text-dark" id="dashModalCitizenCnic">—</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-600">PSID</span>
+                        <span class="font-monospace fw-semi-bold text-700" id="dashModalRequestPsid">—</span>
+                    </div>
+                </div>
+                <p class="mb-0 fs--2 text-600 text-center">
+                    <i class="fas fa-info-circle me-1"></i>Please verify the citizen details above before confirming.
+                </p>
+            </div>
+
+            <div class="modal-footer bg-light py-2 justify-content-between">
+                <button type="button" class="btn btn-falcon-default btn-sm px-3" data-bs-dismiss="modal">
+                    <i class="fas fa-arrow-left me-1"></i>Cancel
+                </button>
+                <button type="submit" id="doctorDashDecisionConfirmBtn" class="btn btn-sm px-4 fw-semi-bold">
+                    Confirm
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('doctorDashDecisionModal');
+    const form = document.getElementById('doctorDashDecisionForm');
+    const actionInput = document.getElementById('doctorDashDecisionAction');
+    const header = document.getElementById('doctorDashDecisionHeader');
+    const badge = document.getElementById('doctorDashDecisionBadge');
+    const confirmBtn = document.getElementById('doctorDashDecisionConfirmBtn');
+
+    if (modal && form) {
+        modal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            if (!btn) return;
+            const action = btn.dataset.action;
+            form.action = btn.dataset.url;
+            actionInput.value = action;
+            document.getElementById('dashModalCitizenName').textContent = btn.dataset.citizen;
+            document.getElementById('dashModalCitizenCnic').textContent = btn.dataset.cnic;
+            document.getElementById('dashModalRequestPsid').textContent = btn.dataset.psid;
+
+            if (action === 'passed') {
+                header.className = 'modal-header py-3 bg-success';
+                badge.className = 'badge badge-soft-success text-success fs-0 px-3 py-2 rounded-pill';
+                badge.innerHTML = '<i class="fas fa-check-circle me-1"></i> MARK AS PASSED (FIT FOR DRIVING)';
+                confirmBtn.className = 'btn btn-success btn-sm px-4 fw-semi-bold';
+                confirmBtn.innerHTML = '<i class="fas fa-check me-1"></i> Confirm Pass';
+            } else {
+                header.className = 'modal-header py-3 bg-danger';
+                badge.className = 'badge badge-soft-danger text-danger fs-0 px-3 py-2 rounded-pill';
+                badge.innerHTML = '<i class="fas fa-times-circle me-1"></i> MARK AS FAILED (UNFIT)';
+                confirmBtn.className = 'btn btn-danger btn-sm px-4 fw-semi-bold';
+                confirmBtn.innerHTML = '<i class="fas fa-times me-1"></i> Confirm Fail';
+            }
+            confirmBtn.disabled = false;
+        });
+
+        form.addEventListener('submit', function () {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+        });
+    }
+});
+</script>

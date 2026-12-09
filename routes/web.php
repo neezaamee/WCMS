@@ -61,6 +61,7 @@ Route::middleware('guest')->group(function () {
     // Registration (for citizen users only)
     Route::get('register', [CustomRegisteredUserController::class, 'create'])->name('register');
     Route::post('register', [CustomRegisteredUserController::class, 'store']);
+    Route::get('register/captcha-refresh', [CustomRegisteredUserController::class, 'refreshCaptcha'])->name('register.captcha');
 
     // Password Recovery (Breeze Volt)
     // Password Recovery (Breeze Volt)
@@ -92,7 +93,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // ==========================
 
 // Verification notice page
-Route::get('/email/verify', function () {
+Route::get('/email/verify', function (Request $request) {
+    if ($request->user()->hasVerifiedEmail()) {
+        return redirect()->route('dashboard');
+    }
     return view('auth.confirm-mail');
 })->middleware('auth')->name('verification.notice');
 
@@ -428,6 +432,13 @@ Route::middleware(['auth', 'role:super_admin|admin'])->group(function () {
     Route::get('/backups/download/{filename}', [App\Http\Controllers\BackupController::class, 'download'])->name('backups.download');
     Route::delete('/backups/delete/{filename}', [App\Http\Controllers\BackupController::class, 'delete'])->name('backups.delete');
     Route::post('/backups/restore/{filename}', [App\Http\Controllers\BackupController::class, 'restore'])->name('backups.restore');
+});
+
+// System Migrations & Cache Maintenance (Strictly Super Admin ONLY)
+Route::middleware(['auth', 'role:super_admin'])->prefix('system/migrations')->name('system.migrations.')->group(function () {
+    Route::get('/', [App\Http\Controllers\SystemMigrationController::class, 'index'])->name('index');
+    Route::post('/run', [App\Http\Controllers\SystemMigrationController::class, 'run'])->name('run');
+    Route::post('/clear-cache', [App\Http\Controllers\SystemMigrationController::class, 'clearCache'])->name('clear-cache');
 });
 
 /* Route::middleware(['auth', 'role:super_admin'])->prefix('admin')->group(function () {

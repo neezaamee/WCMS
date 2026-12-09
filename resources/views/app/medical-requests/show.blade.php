@@ -323,6 +323,45 @@
                                 </div>
                             @endif
                         @endrole
+
+                        <!-- Super Admin Status Override -->
+                        @role('super_admin')
+                            @if($medicalRequest->payment_status === 'paid')
+                                <hr class="my-3">
+                                <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between p-3 bg-soft-primary border rounded gap-2">
+                                    <div>
+                                        <span class="fw-bold text-primary fs--1 d-block">
+                                            <i class="fas fa-user-shield me-1"></i>Super Admin Status Override
+                                        </span>
+                                        <small class="text-600 fs--2">Modify examination status with a mandatory audit log reason.</small>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        @if($medicalRequest->status !== 'passed')
+                                            <button type="button" class="btn btn-sm btn-success"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#superAdminOverrideModal"
+                                                data-action="passed">
+                                                <i class="fas fa-check-circle me-1"></i>
+                                                {{ $medicalRequest->status === 'failed' ? 'Change to Passed' : 'Mark Passed' }}
+                                            </button>
+                                        @endif
+                                        @if($medicalRequest->status !== 'failed')
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#superAdminOverrideModal"
+                                                data-action="failed">
+                                                <i class="fas fa-times-circle me-1"></i>
+                                                {{ $medicalRequest->status === 'passed' ? 'Change to Failed' : 'Mark Failed' }}
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            @else
+                                <div class="alert alert-warning border-0 mb-0 mt-3 p-2 fs--2">
+                                    <i class="fas fa-exclamation-triangle me-1"></i> Status override is locked until the 1Bill fee (Rs. 200) is paid.
+                                </div>
+                            @endif
+                        @endrole
                     </div>
                 </div>
             </div>
@@ -428,6 +467,28 @@
                             </div>
                         @endif
 
+                        @if(isset($auditHistory) && $auditHistory->where('properties.reason', '!=', null)->isNotEmpty())
+                            <div class="border-top pt-3 mt-2 mb-2">
+                                <div class="text-500 fs--2 text-uppercase fw-semi-bold mb-2">
+                                    <i class="fas fa-shield-alt text-primary me-1"></i>Status Override Log
+                                </div>
+                                @foreach($auditHistory->filter(fn($a) => !empty($a->getExtraProperty('reason'))) as $log)
+                                    <div class="p-2 mb-2 rounded bg-100 border fs--2">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold text-dark">{{ \Illuminate\Support\Str::title($log->causer?->name ?? 'System') }}</span>
+                                            <span class="text-500">{{ $log->created_at?->format('d/m/Y h:i A') }}</span>
+                                        </div>
+                                        <div class="mb-1">
+                                            <span class="badge badge-soft-secondary">{{ ucfirst($log->getExtraProperty('old_status')) }}</span>
+                                            <i class="fas fa-arrow-right mx-1 text-500"></i>
+                                            <span class="badge badge-soft-{{ $log->getExtraProperty('new_status') === 'passed' ? 'success' : 'danger' }}">{{ ucfirst($log->getExtraProperty('new_status')) }}</span>
+                                        </div>
+                                        <div class="text-700"><strong>Reason:</strong> {{ $log->getExtraProperty('reason') }}</div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+
                         <div class="border-top pt-2 mt-2 text-500 fs--2">
                             <span>System ID: #{{ $medicalRequest->id }} &bull; Updated: {{ $medicalRequest->updated_at?->format('d/m/Y h:i A') }}</span>
                         </div>
@@ -450,4 +511,78 @@ function copyPsid() {
     });
 }
 </script>
+
+@role('super_admin')
+@if($medicalRequest->payment_status === 'paid')
+<div class="modal fade" id="superAdminOverrideModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form action="{{ route('medical-requests.update', $medicalRequest->id) }}" method="POST" class="modal-content border-0 shadow-lg" id="superAdminOverrideForm">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="action" id="overrideActionInput" value="">
+
+            <div class="modal-header py-3" id="overrideModalHeader">
+                <h5 class="modal-title text-white fw-bold">
+                    <i class="fas fa-user-shield me-2"></i>Super Admin Status Override
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <div class="text-center mb-3">
+                    <span class="badge badge-soft-secondary fs--1 px-2 py-1">{{ strtoupper($medicalRequest->status) }}</span>
+                    <i class="fas fa-arrow-right mx-2 text-500"></i>
+                    <span id="overrideNewStatusBadge" class="badge fs--1 px-2 py-1"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fs--1 fw-semi-bold" for="overrideReason">
+                        Audit Reason <span class="text-danger">*</span>
+                    </label>
+                    <textarea name="reason" id="overrideReason" rows="3" class="form-control form-control-sm"
+                        placeholder="Explain why this medical examination status is being modified (min 5 characters)..."
+                        minlength="5" maxlength="500" {{ $medicalRequest->status !== 'pending' ? 'required' : '' }}></textarea>
+                    <small class="text-500 fs--2">This reason will be permanently recorded in the System Audit Log.</small>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-light py-2 justify-content-between">
+                <button type="button" class="btn btn-falcon-default btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" id="overrideSubmitBtn" class="btn btn-sm px-3 fw-semi-bold">Confirm Override</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('superAdminOverrideModal');
+    if (!modal) return;
+    modal.addEventListener('show.bs.modal', function (event) {
+        const btn = event.relatedTarget;
+        if (!btn) return;
+        const action = btn.dataset.action;
+        document.getElementById('overrideActionInput').value = action;
+        const header = document.getElementById('overrideModalHeader');
+        const badge = document.getElementById('overrideNewStatusBadge');
+        const submitBtn = document.getElementById('overrideSubmitBtn');
+
+        if (action === 'passed') {
+            header.className = 'modal-header py-3 bg-success';
+            badge.className = 'badge badge-soft-success text-success fs--1 px-2 py-1';
+            badge.textContent = 'PASSED';
+            submitBtn.className = 'btn btn-success btn-sm px-3 fw-semi-bold';
+            submitBtn.innerHTML = '<i class="fas fa-check me-1"></i>Confirm Change to Passed';
+        } else {
+            header.className = 'modal-header py-3 bg-danger';
+            badge.className = 'badge badge-soft-danger text-danger fs--1 px-2 py-1';
+            badge.textContent = 'FAILED';
+            submitBtn.className = 'btn btn-danger btn-sm px-3 fw-semi-bold';
+            submitBtn.innerHTML = '<i class="fas fa-times me-1"></i>Confirm Change to Failed';
+        }
+    });
+});
+</script>
+@endif
+@endrole
 @endsection

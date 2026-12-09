@@ -41,21 +41,36 @@ new class extends Component
 <section>
     <form wire:submit="updatePassword">
         <div class="row g-3 mb-3">
-            <div class="col-12">
-                <x-falcon.form-group label="Current Password" name="current_password" required="true">
-                    <input type="password" wire:model="current_password" id="update_password_current_password" class="form-control shadow-none" placeholder="Enter current password">
+            <div class="col-12" x-data="{ show: false }">
+                <x-falcon.form-group label="Current Password" name="current_password" required="true" class="mb-0">
+                    <div class="input-group">
+                        <input :type="show ? 'text' : 'password'" wire:model="current_password" id="update_password_current_password" class="form-control shadow-none" placeholder="Enter current password" autocomplete="current-password">
+                        <button type="button" class="btn btn-light border text-600" @click="show = !show" tabindex="-1" title="Toggle password visibility">
+                            <span class="fas" :class="show ? 'fa-eye-slash' : 'fa-eye'"></span>
+                        </button>
+                    </div>
                 </x-falcon.form-group>
             </div>
 
-            <div class="col-12">
-                <x-falcon.form-group label="New Password" name="password" required="true" helpText="Password must be at least 8 characters long.">
-                    <input type="password" wire:model="password" id="update_password_password" class="form-control shadow-none" placeholder="Enter new password">
+            <div class="col-md-6" x-data="{ show: false }">
+                <x-falcon.form-group label="New Password" name="password" required="true" helpText="At least 8 characters recommended." class="mb-0">
+                    <div class="input-group">
+                        <input :type="show ? 'text' : 'password'" wire:model="password" id="update_password_password" class="form-control shadow-none" placeholder="Enter new password" autocomplete="new-password">
+                        <button type="button" class="btn btn-light border text-600" @click="show = !show" tabindex="-1" title="Toggle password visibility">
+                            <span class="fas" :class="show ? 'fa-eye-slash' : 'fa-eye'"></span>
+                        </button>
+                    </div>
                 </x-falcon.form-group>
             </div>
 
-            <div class="col-12">
-                <x-falcon.form-group label="Confirm New Password" name="password_confirmation" required="true">
-                    <input type="password" wire:model="password_confirmation" id="update_password_password_confirmation" class="form-control shadow-none" placeholder="Re-type new password">
+            <div class="col-md-6" x-data="{ show: false }">
+                <x-falcon.form-group label="Confirm New Password" name="password_confirmation" required="true" class="mb-0">
+                    <div class="input-group">
+                        <input :type="show ? 'text' : 'password'" wire:model="password_confirmation" id="update_password_password_confirmation" class="form-control shadow-none" placeholder="Re-type new password" autocomplete="new-password">
+                        <button type="button" class="btn btn-light border text-600" @click="show = !show" tabindex="-1" title="Toggle password visibility">
+                            <span class="fas" :class="show ? 'fa-eye-slash' : 'fa-eye'"></span>
+                        </button>
+                    </div>
                 </x-falcon.form-group>
             </div>
         </div>

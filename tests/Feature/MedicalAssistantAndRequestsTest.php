@@ -200,4 +200,74 @@ class MedicalAssistantAndRequestsTest extends TestCase
         $thirdResponse->assertRedirect();
         $this->assertEquals(2, MedicalRequest::count());
     }
+
+    public function test_super_admin_can_override_finalized_medical_status_with_audit_log_and_doctor_cannot(): void
+    {
+        $center = $this->createCenter();
+        $doctor = $this->createPostedStaffUser('Dr. Farhan', 'doctor', $center, '3310099911122');
+
+        $superAdmin = User::factory()->create(['name' => 'Chief Super Admin']);
+        $superAdmin->assignRole('super_admin');
+
+        $citizen = Citizen::create([
+            'full_name' => 'Kamran Akmal',
+            'father_name' => 'Akmal Khan',
+            'gender' => 'male',
+            'cnic' => '3310099911133',
+            'phone' => '03001119988',
+        ]);
+
+        $medicalRequest = MedicalRequest::create([
+            'citizen_id' => $citizen->id,
+            'medical_center_id' => $center->id,
+            'psid' => '111787477101126001000888',
+            'amount' => 200,
+            'payment_status' => 'paid',
+            'status' => 'passed',
+            'doctor_action_by' => $doctor->id,
+            'doctor_action_at' => now(),
+            'created_by' => $doctor->id,
+        ]);
+
+        // Doctor cannot override already finalized status
+        $this->actingAs($doctor)
+            ->put(route('medical-requests.update', $medicalRequest->id), ['action' => 'failed'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertEquals('passed', $medicalRequest->fresh()->status);
+
+        // Super Admin override without reason fails validation
+        $this->actingAs($superAdmin)
+            ->put(route('medical-requests.update', $medicalRequest->id), ['action' => 'failed'])
+            ->assertSessionHasErrors('reason');
+
+        // Super Admin override with reason succeeds, preserves original doctor, and logs audit record
+        $this->actingAs($superAdmin)
+            ->put(route('medical-requests.update', $medicalRequest->id), [
+                'action' => 'failed',
+                'reason' => 'Doctor clicked Pass by mistake during eye test',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $fresh = $medicalRequest->fresh();
+        $this->assertEquals('failed', $fresh->status);
+        $this->assertEquals($doctor->id, $fresh->doctor_action_by);
+
+        $auditLog = \Spatie\Activitylog\Models\Activity::forSubject($fresh)
+            ->where('description', 'Super Admin changed medical status from passed to failed')
+            ->first();
+
+        $this->assertNotNull($auditLog);
+        $this->assertEquals('Doctor clicked Pass by mistake during eye test', $auditLog->getExtraProperty('reason'));
+        $this->assertEquals('passed', $auditLog->getExtraProperty('old_status'));
+        $this->assertEquals('failed', $auditLog->getExtraProperty('new_status'));
+
+        // Audit log renders on show page
+        $this->actingAs($superAdmin)
+            ->get(route('medical-requests.show', $fresh->id))
+            ->assertStatus(200)
+            ->assertSee('Status Override Log')
+            ->assertSee('Doctor clicked Pass by mistake during eye test');
+    }
 }

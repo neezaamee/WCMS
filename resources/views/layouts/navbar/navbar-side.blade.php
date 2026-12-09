@@ -368,18 +368,18 @@
                 @endcanany
 
                 {{-- ==================== SYSTEM ADMINISTRATION ==================== --}}
-                @canany(['logs:view', 'backups:view'])
+                @canany(['logs:view', 'backups:view', 'migrations:view'])
                     <li class="nav-item">
-                        <a class="nav-link dropdown-indicator {{ request()->routeIs('activity-logs.*') || request()->routeIs('backups.*') || request()->routeIs('changelog.index') ? '' : 'collapsed' }}" 
+                        <a class="nav-link dropdown-indicator {{ request()->routeIs('activity-logs.*') || request()->routeIs('backups.*') || request()->routeIs('system.migrations.*') || request()->routeIs('changelog.index') ? '' : 'collapsed' }}" 
                             href="#system-admin" role="button" data-bs-toggle="collapse" 
-                            aria-expanded="{{ request()->routeIs('activity-logs.*') || request()->routeIs('backups.*') || request()->routeIs('changelog.index') ? 'true' : 'false' }}" 
+                            aria-expanded="{{ request()->routeIs('activity-logs.*') || request()->routeIs('backups.*') || request()->routeIs('system.migrations.*') || request()->routeIs('changelog.index') ? 'true' : 'false' }}" 
                             aria-controls="system-admin">
                             <div class="d-flex align-items-center">
                                 <span class="nav-link-icon"><span class="fas fa-cogs"></span></span>
                                 <span class="nav-link-text ps-1">System Admin</span>
                             </div>
                         </a>
-                        <ul class="nav collapse {{ request()->routeIs('activity-logs.*') || request()->routeIs('backups.*') || request()->routeIs('changelog.index') ? 'show' : '' }}" id="system-admin">
+                        <ul class="nav collapse {{ request()->routeIs('activity-logs.*') || request()->routeIs('backups.*') || request()->routeIs('system.migrations.*') || request()->routeIs('changelog.index') ? 'show' : '' }}" id="system-admin">
                             @can('logs:view')
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('activity-logs.*') ? 'active' : '' }}"
@@ -402,6 +402,19 @@
                                 </a>
                             </li>
                             @endcan
+                            @role('super_admin')
+                            @can('migrations:view')
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('system.migrations.*') ? 'active' : '' }}"
+                                    href="{{ route('system.migrations.index') }}">
+                                    <div class="d-flex align-items-center">
+                                        <span class="nav-link-icon"><span class="fas fa-server"></span></span>
+                                        <span class="nav-link-text ps-1">Migrations &amp; Cache</span>
+                                    </div>
+                                </a>
+                            </li>
+                            @endcan
+                            @endrole
                             @can('settings:view')
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('changelog.index') || request()->routeIs('changelog.create') || request()->routeIs('changelog.edit') ? 'active' : '' }}"
