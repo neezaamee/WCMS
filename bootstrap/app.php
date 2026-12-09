@@ -12,6 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(append: [
+            \App\Http\Middleware\EnsureUserIsActive::class,
+        ]);
+
         $middleware->alias([
             'auth'               => \App\Http\Middleware\Authenticate::class,
             'role'               => \Spatie\Permission\Middleware\RoleMiddleware::class,

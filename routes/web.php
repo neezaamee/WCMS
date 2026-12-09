@@ -61,6 +61,7 @@ Route::middleware('guest')->group(function () {
     // Registration (for citizen users only)
     Route::get('register', [CustomRegisteredUserController::class, 'create'])->name('register');
     Route::post('register', [CustomRegisteredUserController::class, 'store']);
+    Route::get('register/captcha-refresh', [CustomRegisteredUserController::class, 'refreshCaptcha'])->name('register.captcha');
 
     // Password Recovery (Breeze Volt)
     // Password Recovery (Breeze Volt)
@@ -92,7 +93,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // ==========================
 
 // Verification notice page
-Route::get('/email/verify', function () {
+Route::get('/email/verify', function (Request $request) {
+    if ($request->user()->hasVerifiedEmail()) {
+        return redirect()->route('dashboard');
+    }
     return view('auth.confirm-mail');
 })->middleware('auth')->name('verification.notice');
 

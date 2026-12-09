@@ -30,6 +30,16 @@ class CustomAuthenticatedSessionController extends Controller
         $credentials = [$field => $login, 'password' => $password];
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            if (Auth::user()->is_active === false) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                throw ValidationException::withMessages([
+                    'login' => ['Your account has been deactivated. Please contact the Super Administrator.'],
+                ]);
+            }
+
             $request->session()->regenerate();
             return redirect()->intended(route('dashboard'));
         }

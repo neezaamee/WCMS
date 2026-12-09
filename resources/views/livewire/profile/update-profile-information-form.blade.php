@@ -27,6 +27,10 @@ new class extends Component
     {
         $user = Auth::user();
 
+        if (! $user->hasRole(['super_admin', 'admin'])) {
+            abort(403, 'Only administrators can update official name or email.');
+        }
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
@@ -64,61 +68,77 @@ new class extends Component
 
 <section>
     <form wire:submit="updateProfileInformation">
+        @php $canEditProfile = Auth::user()->hasRole(['super_admin', 'admin']); @endphp
         <div class="row g-3 mb-3">
-            <div class="col-12">
-                <x-falcon.form-group label="Name" name="name" required="true">
-                    @if (Auth::user()->hasRole('super_admin') || Auth::user()->hasRole('admin'))
-                        <input type="text" wire:model="name" class="form-control shadow-none" placeholder="Enter your name">
+            <div class="col-md-6">
+                <x-falcon.form-group label="Name" name="name" required="true" class="mb-0">
+                    @if ($canEditProfile)
+                        <input type="text" wire:model="name" id="name" class="form-control shadow-none" placeholder="Enter your name" autocomplete="name">
                     @else
-                        <input type="text" wire:model="name" class="form-control shadow-none" readonly title="Name cannot be changed by citizen/officer roles.">
+                        <div class="input-group">
+                            <input type="text" wire:model="name" id="name" class="form-control shadow-none bg-light text-muted" readonly title="Name is managed by the system administrator.">
+                            <span class="input-group-text bg-light text-500" title="Read-only"><span class="fas fa-lock fs--2"></span></span>
+                        </div>
                     @endif
                 </x-falcon.form-group>
             </div>
-            
-            <div class="col-12">
-                <x-falcon.form-group label="Email" name="email" required="true" helpText="Note: Email is used as your login username.">
-                    @if (Auth::user()->hasRole('super_admin') || Auth::user()->hasRole('admin'))
-                        <input type="email" wire:model="email" class="form-control shadow-none" placeholder="Enter email address">
+
+            <div class="col-md-6">
+                <x-falcon.form-group label="Email" name="email" required="true" helpText="Used as your login username." class="mb-0">
+                    @if ($canEditProfile)
+                        <input type="email" wire:model="email" id="email" class="form-control shadow-none" placeholder="Enter email address" autocomplete="email">
                     @else
-                        <input type="email" wire:model="email" class="form-control shadow-none" readonly title="Email cannot be changed by citizen/officer roles.">
+                        <div class="input-group">
+                            <input type="email" wire:model="email" id="email" class="form-control shadow-none bg-light text-muted" readonly title="Email is managed by the system administrator.">
+                            <span class="input-group-text bg-light text-500" title="Read-only"><span class="fas fa-lock fs--2"></span></span>
+                        </div>
                     @endif
                 </x-falcon.form-group>
-                
-                @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
-                    <div class="mt-2 p-2 border border-warning rounded bg-warning-subtle">
+            </div>
+
+            @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
+                <div class="col-12">
+                    <div class="p-2 px-3 border border-warning rounded bg-warning-subtle d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <span class="text-warning-emphasis fs--1">
                             <i class="fas fa-exclamation-triangle me-1"></i> Your email address is unverified.
                         </span>
-                        <button wire:click.prevent="sendVerification" class="btn btn-link btn-sm p-0 ms-1 fw-semi-bold">
-                            Click here to re-send verification email.
+                        <button wire:click.prevent="sendVerification" class="btn btn-link btn-sm p-0 fw-semi-bold">
+                            Re-send verification email
                         </button>
-                        
-                        @if (session('status') === 'verification-link-sent')
-                            <div class="text-success fs--2 mt-1">
-                                <i class="fas fa-check-circle me-1"></i> A new verification link has been sent to your email address.
-                            </div>
-                        @endif
                     </div>
-                @endif
-            </div>
-        </div>
 
-        <div class="d-flex align-items-center gap-3">
-            <x-falcon.button type="submit" variant="primary" icon="fas fa-save" loadingTarget="updateProfileInformation">
-                Save Changes
-            </x-falcon.button>
-
-            @if (session('status') === 'profile-updated')
-                <span class="text-success fs--1" x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 2000)">
-                    <i class="fas fa-check me-1"></i> Saved.
-                </span>
+                    @if (session('status') === 'verification-link-sent')
+                        <div class="text-success fs--2 mt-1">
+                            <i class="fas fa-check-circle me-1"></i> A new verification link has been sent to your email address.
+                        </div>
+                    @endif
+                </div>
             @endif
-            
-            <div x-data="{ show: false }" x-on:profile-updated.window="show = true; setTimeout(() => show = false, 2000)">
-                <span class="text-success fs--1" x-show="show" style="display: none;">
-                    <i class="fas fa-check me-1"></i> Saved successfully.
-                </span>
-            </div>
         </div>
+
+        @if (Auth::user()->hasRole(['super_admin', 'admin']))
+            <div class="d-flex align-items-center gap-3">
+                <x-falcon.button type="submit" variant="primary" icon="fas fa-save" loadingTarget="updateProfileInformation">
+                    Save Changes
+                </x-falcon.button>
+
+                @if (session('status') === 'profile-updated')
+                    <span class="text-success fs--1" x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 2000)">
+                        <i class="fas fa-check me-1"></i> Saved.
+                    </span>
+                @endif
+                
+                <div x-data="{ show: false }" x-on:profile-updated.window="show = true; setTimeout(() => show = false, 2000)">
+                    <span class="text-success fs--1" x-show="show" style="display: none;">
+                        <i class="fas fa-check me-1"></i> Saved successfully.
+                    </span>
+                </div>
+            </div>
+        @else
+            <div class="alert alert-info py-2 px-3 mb-0 fs--1 d-flex align-items-center">
+                <span class="fas fa-info-circle me-2"></span>
+                <span>Official name and email are managed by the system administrator.</span>
+            </div>
+        @endif
     </form>
 </section>

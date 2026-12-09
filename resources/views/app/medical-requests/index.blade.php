@@ -14,11 +14,14 @@
             <div class="col-8 col-sm-auto ms-auto text-end ps-0">
                 <div class="d-flex align-items-center gap-2">
                     <form action="{{ route('medical-requests.index') }}" method="GET" class="position-relative">
+                        @if(request('filter'))
+                            <input type="hidden" name="filter" value="{{ request('filter') }}">
+                        @endif
                         <input class="form-control form-control-sm shadow-none search pe-4" type="search" name="search" placeholder="Search PSID, Citizen, CNIC..." value="{{ request('search') }}" />
                         <span class="fas fa-search position-absolute top-50 end-0 translate-middle-y me-2 text-400"></span>
                     </form>
-                    @if(request('search'))
-                        <a href="{{ route('medical-requests.index') }}" class="btn btn-falcon-default btn-sm" title="Clear Search">
+                    @if(request('search') || request('filter'))
+                        <a href="{{ route('medical-requests.index') }}" class="btn btn-falcon-default btn-sm" title="Reset Filters">
                             <span class="fas fa-times text-danger"></span>
                         </a>
                     @endif
@@ -30,6 +33,31 @@
                     @endcan
                 </div>
             </div>
+        </div>
+        {{-- Quick Filter Pills --}}
+        @php $activeFilter = request('filter', 'all'); @endphp
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top">
+            <span class="fs--2 text-600 fw-semi-bold me-1">Filter:</span>
+            <a href="{{ route('medical-requests.index', array_filter(['search' => request('search')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeFilter === 'all' ? 'btn-primary' : 'btn-falcon-default' }}">
+                All
+            </a>
+            <a href="{{ route('medical-requests.index', array_filter(['filter' => 'ready', 'search' => request('search')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeFilter === 'ready' ? 'btn-info' : 'btn-falcon-default' }}">
+                <span class="fas fa-stethoscope me-1"></span>Ready for Doctor
+            </a>
+            <a href="{{ route('medical-requests.index', array_filter(['filter' => 'passed', 'search' => request('search')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeFilter === 'passed' ? 'btn-success' : 'btn-falcon-default' }}">
+                <span class="fas fa-check-circle me-1"></span>Passed
+            </a>
+            <a href="{{ route('medical-requests.index', array_filter(['filter' => 'failed', 'search' => request('search')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeFilter === 'failed' ? 'btn-danger' : 'btn-falcon-default' }}">
+                <span class="fas fa-times-circle me-1"></span>Failed
+            </a>
+            <a href="{{ route('medical-requests.index', array_filter(['filter' => 'unpaid', 'search' => request('search')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeFilter === 'unpaid' ? 'btn-warning' : 'btn-falcon-default' }}">
+                <span class="fas fa-clock me-1"></span>Unpaid
+            </a>
         </div>
     </div>
 
@@ -152,29 +180,65 @@
                                 @endif
                             </td>
                             <td class="text-end pe-3 white-space-nowrap">
-                                <div class="btn-group btn-group-sm align-items-center">
+                                <div class="d-inline-flex align-items-center gap-2">
+                                    {{-- Doctor Exam Decision Buttons (Clear, Spaced, Confirmation Modal) --}}
+                                    @role('doctor')
+                                        @if ($request->payment_status === 'paid' && $request->status === 'pending')
+                                            <div class="d-inline-flex align-items-center gap-2 me-1 pe-2 border-end">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-success btn-sm px-2 py-1 fs--2 fw-semi-bold doctor-decision-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#doctorDecisionModal"
+                                                    data-url="{{ route('medical-requests.update', $request->id) }}"
+                                                    data-action="passed"
+                                                    data-citizen="{{ $request->citizen?->full_name ? \Illuminate\Support\Str::title($request->citizen->full_name) : 'N/A' }}"
+                                                    data-cnic="{{ $request->citizen->cnic ?? 'N/A' }}"
+                                                    data-psid="{{ $request->psid }}"
+                                                    title="Mark Candidate as Passed (Fit)"
+                                                >
+                                                    <i class="fas fa-check me-1"></i>Pass
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-danger btn-sm px-2 py-1 fs--2 fw-semi-bold doctor-decision-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#doctorDecisionModal"
+                                                    data-url="{{ route('medical-requests.update', $request->id) }}"
+                                                    data-action="failed"
+                                                    data-citizen="{{ $request->citizen?->full_name ? \Illuminate\Support\Str::title($request->citizen->full_name) : 'N/A' }}"
+                                                    data-cnic="{{ $request->citizen->cnic ?? 'N/A' }}"
+                                                    data-psid="{{ $request->psid }}"
+                                                    title="Mark Candidate as Failed (Unfit)"
+                                                >
+                                                    <i class="fas fa-times me-1"></i>Fail
+                                                </button>
+                                            </div>
+                                        @endif
+                                    @endrole
+
                                     {{-- View Details --}}
-                                    <a href="{{ route('medical-requests.show', $request->id) }}" class="btn btn-link p-0 text-info me-2" title="View Request Details">
-                                        <i class="fas fa-eye"></i>
+                                    <a href="{{ route('medical-requests.show', $request->id) }}" class="btn btn-falcon-default btn-sm px-2 py-1" title="View Request Details">
+                                        <i class="fas fa-eye text-info"></i>
                                     </a>
 
                                     {{-- PRIMARY: Direct Browser Print Thermal Receipt (80mm) --}}
-                                    <a href="{{ route('medical-requests.thermal', $request->id) }}?print=1" target="_blank" class="btn btn-link p-0 text-primary me-2" title="Print Thermal Receipt (80mm)">
-                                        <i class="fas fa-print"></i>
+                                    <a href="{{ route('medical-requests.thermal', $request->id) }}?print=1" target="_blank" class="btn btn-falcon-default btn-sm px-2 py-1" title="Print Thermal Receipt (80mm)">
+                                        <i class="fas fa-print text-primary"></i>
                                     </a>
 
                                     @if ($request->payment_status === 'unpaid')
                                         @can('payments:process')
-                                        <a href="{{ route('payments.create', $request->psid) }}" class="btn btn-link p-0 text-success me-2" title="Pay Now">
-                                            <i class="fas fa-credit-card"></i>
+                                        <a href="{{ route('payments.create', $request->psid) }}" class="btn btn-falcon-default btn-sm px-2 py-1" title="Pay Now">
+                                            <i class="fas fa-credit-card text-success"></i>
                                         </a>
                                         @endcan
                                     @endif
 
-                                    {{-- Other Options Dropdown (available, but not in optimized form) --}}
+                                    {{-- Other Options Dropdown --}}
                                     <div class="dropdown font-sans-serif d-inline">
-                                        <button class="btn btn-link text-600 btn-sm dropdown-toggle btn-reveal p-0 me-1" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Other Formats &amp; Actions">
-                                            <i class="fas fa-ellipsis-v"></i>
+                                        <button class="btn btn-falcon-default btn-sm px-2 py-1 dropdown-toggle btn-reveal" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Other Formats &amp; Actions">
+                                            <i class="fas fa-ellipsis-v text-600"></i>
                                         </button>
                                         <div class="dropdown-menu dropdown-menu-end border py-1 shadow-sm">
                                             <h6 class="dropdown-header fs--2 text-uppercase text-500 py-1">Receipts &amp; Slips</h6>
@@ -210,21 +274,6 @@
                                             @endif
                                         </div>
                                     </div>
-
-                                    @role('doctor')
-                                        @if ($request->payment_status === 'paid' && $request->status === 'pending')
-                                            <form action="{{ route('medical-requests.update', $request->id) }}" method="POST" class="d-inline ms-1">
-                                                @csrf @method('PUT')
-                                                <input type="hidden" name="action" value="passed">
-                                                <button type="submit" class="btn btn-link p-0 text-success" title="Pass Exam"><i class="fas fa-check"></i></button>
-                                            </form>
-                                            <form action="{{ route('medical-requests.update', $request->id) }}" method="POST" class="d-inline ms-1">
-                                                @csrf @method('PUT')
-                                                <input type="hidden" name="action" value="failed">
-                                                <button type="submit" class="btn btn-link p-0 text-danger" title="Fail Exam"><i class="fas fa-times"></i></button>
-                                            </form>
-                                        @endif
-                                    @endrole
                                 </div>
                             </td>
                         </tr>
@@ -248,4 +297,104 @@
         </div>
     @endif
 </div>
+
+@role('doctor')
+{{-- Doctor Decision Confirmation Modal --}}
+<div class="modal fade" id="doctorDecisionModal" tabindex="-1" aria-labelledby="doctorDecisionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="doctorDecisionForm" method="POST" action="" class="modal-content border-0 shadow-lg">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="action" id="doctorDecisionAction" value="">
+
+            <div class="modal-header py-3" id="doctorDecisionHeader">
+                <h5 class="modal-title fw-bold text-white" id="doctorDecisionModalLabel">
+                    <i class="fas fa-stethoscope me-2"></i>Confirm Medical Examination Decision
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <div class="text-center mb-3">
+                    <span id="doctorDecisionBadge" class="badge fs-0 px-3 py-2 rounded-pill"></span>
+                </div>
+
+                <div class="p-3 rounded bg-100 border fs--1 mb-3">
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-600">Citizen Name</span>
+                        <strong class="text-dark" id="modalCitizenName">—</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-600">CNIC</span>
+                        <span class="font-monospace fw-semi-bold text-dark" id="modalCitizenCnic">—</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-600">PSID</span>
+                        <span class="font-monospace fw-semi-bold text-700" id="modalRequestPsid">—</span>
+                    </div>
+                </div>
+
+                <p class="mb-0 fs--2 text-600 text-center">
+                    <i class="fas fa-info-circle me-1"></i>Please double-check the citizen details above before confirming your decision.
+                </p>
+            </div>
+
+            <div class="modal-footer bg-light py-2 justify-content-between">
+                <button type="button" class="btn btn-falcon-default btn-sm px-3" data-bs-dismiss="modal">
+                    <i class="fas fa-arrow-left me-1"></i>Cancel
+                </button>
+                <button type="submit" id="doctorDecisionConfirmBtn" class="btn btn-sm px-4 fw-semi-bold">
+                    Confirm
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('doctorDecisionModal');
+    const form = document.getElementById('doctorDecisionForm');
+    const actionInput = document.getElementById('doctorDecisionAction');
+    const header = document.getElementById('doctorDecisionHeader');
+    const badge = document.getElementById('doctorDecisionBadge');
+    const confirmBtn = document.getElementById('doctorDecisionConfirmBtn');
+
+    if (modal && form) {
+        modal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            if (!btn) return;
+
+            const action = btn.dataset.action;
+            form.action = btn.dataset.url;
+            actionInput.value = action;
+
+            document.getElementById('modalCitizenName').textContent = btn.dataset.citizen;
+            document.getElementById('modalCitizenCnic').textContent = btn.dataset.cnic;
+            document.getElementById('modalRequestPsid').textContent = btn.dataset.psid;
+
+            if (action === 'passed') {
+                header.className = 'modal-header py-3 bg-success';
+                badge.className = 'badge badge-soft-success text-success fs-0 px-3 py-2 rounded-pill';
+                badge.innerHTML = '<i class="fas fa-check-circle me-1"></i> MARK AS PASSED (FIT FOR DRIVING)';
+                confirmBtn.className = 'btn btn-success btn-sm px-4 fw-semi-bold';
+                confirmBtn.innerHTML = '<i class="fas fa-check me-1"></i> Confirm Pass';
+            } else {
+                header.className = 'modal-header py-3 bg-danger';
+                badge.className = 'badge badge-soft-danger text-danger fs-0 px-3 py-2 rounded-pill';
+                badge.innerHTML = '<i class="fas fa-times-circle me-1"></i> MARK AS FAILED (UNFIT)';
+                confirmBtn.className = 'btn btn-danger btn-sm px-4 fw-semi-bold';
+                confirmBtn.innerHTML = '<i class="fas fa-times me-1"></i> Confirm Fail';
+            }
+            confirmBtn.disabled = false;
+        });
+
+        form.addEventListener('submit', function () {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+        });
+    }
+});
+</script>
+@endrole
 @endsection

@@ -500,7 +500,7 @@
     <!-- Footer -->
     <div class="footer">
         <p class="bold">Computer Generated Thermal Slip</p>
-        <p>City Traffic Police Punjab</p>
+        <p>City Traffic Police Faisalabad</p>
         <p>Printed: {{ now()->format('d-M-Y h:i A') }}</p>
     </div>
 </div>
