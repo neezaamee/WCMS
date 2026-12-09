@@ -131,6 +131,12 @@ class MedicalRequestController extends Controller
         $hasActiveMedicalCenterPosting = $isStaff && !empty($user->staff?->activeDoctorPosting?->medical_center_id);
 
         if ($isStaff) {
+            // Normalize masked CNIC and phone inputs if dashes/spaces are present
+            $request->merge([
+                'cnic' => preg_replace('/\D/', '', (string) $request->input('cnic')),
+                'phone' => preg_replace('/\D/', '', (string) $request->input('phone')),
+            ]);
+
             // Staff / Department Flow (Doctor, Medical Assistant, Admin, etc.)
             $request->validate([
                 'full_name' => 'required|string|max:255',

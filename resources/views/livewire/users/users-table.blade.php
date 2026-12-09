@@ -79,18 +79,26 @@
     <x-falcon.table>
         <thead class="bg-200 text-900">
             <tr>
-                <th wire:click="sortBy('id')" style="cursor: pointer; width: 70px;" class="ps-3">
-                    No. @if($sortField === 'id') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                <th class="ps-3" style="width: 70px;" aria-sort="{{ $sortField === 'id' ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                    <button type="button" wire:click="sortBy('id')" class="btn btn-link p-0 text-900 fw-bold text-decoration-none fs--1">
+                        No. @if($sortField === 'id') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                    </button>
                 </th>
-                <th wire:click="sortBy('name')" style="cursor: pointer;">
-                    User @if($sortField === 'name') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                <th aria-sort="{{ $sortField === 'name' ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                    <button type="button" wire:click="sortBy('name')" class="btn btn-link p-0 text-900 fw-bold text-decoration-none fs--1">
+                        User @if($sortField === 'name') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                    </button>
                 </th>
-                <th wire:click="sortBy('email')" style="cursor: pointer;">
-                    Email @if($sortField === 'email') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                <th aria-sort="{{ $sortField === 'email' ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                    <button type="button" wire:click="sortBy('email')" class="btn btn-link p-0 text-900 fw-bold text-decoration-none fs--1">
+                        Email @if($sortField === 'email') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                    </button>
                 </th>
                 <th>Roles</th>
-                <th wire:click="sortBy('is_active')" style="cursor: pointer;">
-                    Status @if($sortField === 'is_active') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                <th aria-sort="{{ $sortField === 'is_active' ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                    <button type="button" wire:click="sortBy('is_active')" class="btn btn-link p-0 text-900 fw-bold text-decoration-none fs--1">
+                        Status @if($sortField === 'is_active') <i class="fas fa-sort-{{ $sortDirection === 'asc' ? 'up' : 'down' }}"></i> @endif
+                    </button>
                 </th>
                 <th class="text-end pe-3">Actions</th>
             </tr>
@@ -114,7 +122,7 @@
                             @endif
                         </div>
                         @if($user->cnic)
-                            <small class="text-500 font-monospace fs--2">{{ $user->cnic }}</small>
+                            <small class="text-600 font-monospace fs--2">{{ $user->cnic }}</small>
                         @endif
                     </td>
                     <td class="align-middle">
@@ -217,7 +225,7 @@
 
     {{-- Super Admin Reset Password Modal --}}
     @if($showResetPasswordModal)
-        <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.45); z-index: 1055;" role="dialog" aria-modal="true">
+        <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.45); z-index: 1055;" role="dialog" aria-modal="true" x-data @keydown.escape.window="$wire.set('showResetPasswordModal', false)">
             <div class="modal-dialog modal-dialog-centered">
                 <form wire:submit="resetUserPassword" class="modal-content border-0 shadow-lg">
                     <div class="modal-header bg-primary py-2 px-3">

@@ -5,8 +5,8 @@
         aria-label="Toggle Navigation"><span class="navbar-toggle-icon"><span class="toggle-line"></span></span></button>
     <a class="navbar-brand me-1 me-sm-3" href="{{ url('/dashboard') }}">
         <div class="d-flex align-items-center">
-            <img class="me-2" src="{{ asset('assets/img/icons/spot-illustrations/falcon.png') }}" alt=""
-                width="40" /><span class="font-sans-serif text-primary">Welfare - CMS</span>
+            <img class="me-2" src="{{ asset('assets/img/team/ctpf-logo.png') }}" alt="WCMS Logo"
+                width="36" /><span class="font-sans-serif text-primary fw-bold">WCMS</span>
         </div>
     </a>
     {{-- <ul class="navbar-nav align-items-center d-none d-lg-block">
@@ -131,40 +131,44 @@
 
     {{-- Profile Options --}}
     <ul class="navbar-nav navbar-nav-icons ms-auto flex-row align-items-center">
-        <li class="nav-item dropdown"><a class="nav-link pe-0 ps-2" id="navbarDropdownUser" role="button"
-                data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <li class="nav-item dropdown">
+            <button type="button" class="nav-link btn btn-link pe-0 ps-2 border-0" id="navbarDropdownUser"
+                data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Open user account menu">
                 <div class="avatar avatar-xl">
-                    <img class="rounded-circle" src="{{ asset('assets/img/team/ctpf-logo.png') }}" alt="" />
-
+                    @if(auth()->user()?->staff?->photo)
+                        <img class="rounded-circle" src="{{ asset('storage/' . auth()->user()->staff->photo) }}" alt="{{ auth()->user()->name }}" style="object-fit: cover;" />
+                    @elseif(auth()->check())
+                        <div class="avatar-name rounded-circle bg-primary text-white fw-bold">
+                            <span>{{ strtoupper(auth()->user()->initials()) }}</span>
+                        </div>
+                    @else
+                        <img class="rounded-circle" src="{{ asset('assets/img/team/ctpf-logo.png') }}" alt="User" />
+                    @endif
                 </div>
-            </a>
-            <div class="dropdown-menu dropdown-caret dropdown-caret dropdown-menu-end py-0"
+            </button>
+            <div class="dropdown-menu dropdown-caret dropdown-menu-end py-0"
                 aria-labelledby="navbarDropdownUser">
                 <div class="bg-white dark__bg-1000 rounded-2 py-2">
-                    <a class="dropdown-item fw-bold text-warning" href="#!"><span
-                            class="fas fa-crown me-1"></span><span>
-                            @auth
-                                {{ auth()->user()->name }}
-                            @endauth
-
-                            @guest
-                                Login
-                            @endguest
-
-                        </span></a>
+                    @auth
+                        <div class="px-3 py-1">
+                            <div class="fw-bold text-dark fs--1">{{ \Illuminate\Support\Str::title(auth()->user()->name) }}</div>
+                            <span class="badge badge-soft-primary fs--2">{{ ucwords(str_replace('_', ' ', auth()->user()->getRoleNames()->first() ?? 'user')) }}</span>
+                        </div>
+                    @endauth
+                    @guest
+                        <a class="dropdown-item fw-bold" href="{{ route('login') }}">Login</a>
+                    @endguest
 
                     <div class="dropdown-divider"></div>
-                    {{-- <a class="dropdown-item" href="#!">Set status</a> --}}
-                    <a class="dropdown-item" href="{{ route('profile.edit') }}">Profile &amp; account</a>
+                    <a class="dropdown-item" href="{{ route('profile') }}"><span class="fas fa-user-circle me-2 text-primary fs--2"></span>Profile &amp; Account</a>
                     @unlessrole('super_admin')
-                    <a class="dropdown-item" href="{{ route('feedback.create') }}">Feedback</a>
+                    <a class="dropdown-item" href="{{ route('feedback.create') }}"><span class="fas fa-comment-dots me-2 text-info fs--2"></span>Feedback</a>
                     @endunlessrole
 
                     <div class="dropdown-divider"></div>
-                    {{-- <a class="dropdown-item" href="{{ url('#') }}">Settings</a> --}}
-                    <a class="dropdown-item" href="{{ route('logout') }}"
+                    <a class="dropdown-item text-danger" href="{{ route('logout') }}"
                         onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
-                        Logout
+                        <span class="fas fa-sign-out-alt me-2 fs--2"></span>Logout
                     </a>
                     <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
                         @csrf

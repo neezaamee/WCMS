@@ -4,24 +4,24 @@
 @section('cms-main-content')
 <div class="card mb-3">
     <div class="card-header bg-light">
-        <div class="row flex-between-center">
-            <div class="col-4 col-sm-auto d-flex align-items-center pe-0">
-                <h5 class="fs-0 mb-0 text-nowrap py-2 py-xl-0 d-flex align-items-center">
+        <div class="row align-items-center justify-content-between g-2">
+            <div class="col-12 col-sm-auto d-flex align-items-center">
+                <h5 class="fs-0 mb-0 text-nowrap py-1 d-flex align-items-center">
                     <span class="fas fa-file-medical text-primary me-2"></span>Medical Requests
                     <span class="badge badge-soft-primary rounded-pill ms-2 fs--2">{{ $requests->total() }}</span>
                 </h5>
             </div>
-            <div class="col-8 col-sm-auto ms-auto text-end ps-0">
-                <div class="d-flex align-items-center gap-2">
-                    <form action="{{ route('medical-requests.index') }}" method="GET" class="position-relative">
+            <div class="col-12 col-sm-auto ms-auto text-end">
+                <div class="d-flex flex-wrap align-items-center justify-content-sm-end gap-2">
+                    <form action="{{ route('medical-requests.index') }}" method="GET" class="position-relative flex-grow-1 flex-sm-grow-0">
                         @if(request('filter'))
                             <input type="hidden" name="filter" value="{{ request('filter') }}">
                         @endif
-                        <input class="form-control form-control-sm shadow-none search pe-4" type="search" name="search" placeholder="Search PSID, Citizen, CNIC..." value="{{ request('search') }}" />
-                        <span class="fas fa-search position-absolute top-50 end-0 translate-middle-y me-2 text-400"></span>
+                        <input class="form-control form-control-sm shadow-none search pe-4" type="search" name="search" aria-label="Search medical requests by PSID, Citizen, or CNIC" placeholder="Search PSID, Citizen, CNIC..." value="{{ request('search') }}" />
+                        <span class="fas fa-search position-absolute top-50 end-0 translate-middle-y me-2 text-600"></span>
                     </form>
                     @if(request('search') || request('filter'))
-                        <a href="{{ route('medical-requests.index') }}" class="btn btn-falcon-default btn-sm" title="Reset Filters">
+                        <a href="{{ route('medical-requests.index') }}" class="btn btn-falcon-default btn-sm" title="Reset Filters" aria-label="Reset Filters">
                             <span class="fas fa-times text-danger"></span>
                         </a>
                     @endif
@@ -107,7 +107,7 @@
                             <td>
                                 <div class="fw-bold text-dark">{{ $request->citizen?->full_name ? \Illuminate\Support\Str::title($request->citizen->full_name) : 'N/A' }}</div>
                                 <div class="d-flex align-items-center gap-2 mt-1">
-                                    <small class="text-muted font-monospace">{{ $request->citizen->cnic ?? '' }}</small>
+                                    <small class="text-600 font-monospace">{{ $request->citizen->cnic ?? '' }}</small>
                                     {{--@if($request->citizen?->phone)
                                         <small class="text-muted"><i class="fas fa-phone-alt me-1 text-400"></i>{{ $request->citizen->phone }}</small>
                                     @endif--}}
@@ -124,7 +124,7 @@
                             </td>
                             <td class="white-space-nowrap">
                                 <div class="fw-semi-bold text-900">{{ $request->created_at?->format('d/m/Y') }}</div>
-                                <small class="text-500 fs--2">{{ $request->created_at?->format('h:i A') }}</small>
+                                <small class="text-600 fs--2">{{ $request->created_at?->format('h:i A') }}</small>
                             </td>
                             @if(auth()->user()->hasRole('super_admin'))
                                 <td class="white-space-nowrap">
@@ -173,10 +173,10 @@
                                 @if($request->doctorActionBy)
                                     <div class="fw-semi-bold text-900">{{ \Illuminate\Support\Str::title($request->doctorActionBy->name) }}</div>
                                     @if($request->doctor_action_at)
-                                        <small class="text-500 fs--2">{{ $request->doctor_action_at->format('d/m/Y h:i A') }}</small>
+                                        <small class="text-600 fs--2">{{ $request->doctor_action_at->format('d/m/Y h:i A') }}</small>
                                     @endif
                                 @else
-                                    <span class="text-400 fs--2">—</span>
+                                    <span class="text-600 fs--2">—</span>
                                 @endif
                             </td>
                             <td class="text-end pe-3 white-space-nowrap">

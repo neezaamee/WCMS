@@ -110,3 +110,50 @@
      php artisan view:clear
      ```
 - **Local Testing Note**: When running artisan tests or scripts connecting to MySQL on Windows, run with elevated access (`BypassSandbox: true`) if standard sandbox blocks localhost socket connections.
+
+---
+
+## 6. Role-Based Dashboards (`App\Http\Controllers\RoleDashboardController`)
+- **Universal Route**: `GET /dashboard` dispatches to role-specific data methods and views in `resources/views/app/dashboards/partials/`:
+  - `super_admin` (`_super_admin.blade.php`): Today's system-wide KPIs (Medical, Challans, Warnings, Revenue), infrastructure counts, Medical Centers Activity Today, Recent Audit Logs.
+  - `admin` (`_admin.blade.php`): Medical Centers, Staff (`Posted | Unlinked`), Today's Requests & Collection, Dumping Points, Bounded Vehicles, Warnings, Center Queue table, Quick Actions, Recent Activity Logs.
+  - `doctor` (`_doctor.blade.php`): Center info, Waiting in Queue, Examined by Me Today (`Passed | Failed`), My Exams This Month (`Pass Rate %`), Actionable Paid Queue with confirmation modal, My Recent Decisions.
+  - `medical_assistant` (`_medical_assistant.blade.php`): Today's Live Operations, Monthly Summary (`Pass Rate %`), **Doctor Activity Today (Same Center)** breakdown (`StaffPosting` + today's actions), Recent Medical Requests.
+  - `accountant` (`_accountant.blade.php`): Today's Collection, Monthly/Total Revenue, Unpaid Receivables, Pending Refunds, Medical vs Challan revenue, Failed Payments, Recent Successful Payments (`status = 'success'`), This Month by Method, Financial Tools.
+- **Note on `HasJurisdiction`**: `Payment`, `MedicalRequest`, `Staff`, etc. apply `App\Traits\HasJurisdiction` global scope. Non-admin roles (`accountant`, `doctor`, `medical_assistant`, etc.) require a `Staff` record and active `StaffPosting` to see scoped data.
+
+---
+
+## 7. Authentication, Registration, Profile & User Management
+- **Registration (`/register`)**: `CustomRegisteredUserController` + `resources/views/auth/register.blade.php`
+  - CNIC (`33100-1234567-1`) and mobile (`0300-1234567`) input masking; normalized to digits before validation.
+  - Session math captcha (`GET /register/captcha-refresh`), hidden honeypot (`website`), password strength & match indicator, and mandatory email verification (`MustVerifyEmail`, `/email/verify`).
+- **Account Active Status (`users.is_active`)**:
+  - `CustomAuthenticatedSessionController::store()` blocks deactivated users from logging in.
+  - `App\Http\Middleware\EnsureUserIsActive` (in `web` middleware group) immediately logs out deactivated users on their next request.
+- **Super Admin User Controls (`App\Livewire\Users\UsersTable`)**:
+  - Search by Name/Email/CNIC, Role filter, clickable Quick Filter pills (`All`, `Active`, `Deactivated`, `Unverified`), **Activate/Deactivate User**, **Manual Verify Email**, and **Reset Password Modal**.
+- **Enhanced Profile (`/profile`)**: `ProfileController` + `resources/views/app/profile/edit.blade.php`
+  - Strictly role-aware: `super_admin`/`admin` see **Administrative Access** (never Citizen Details); Staff roles see **Official & Posting Details**; `citizen` sees **Citizen Details** + Portal Summary.
+  - Self-deletion ("Danger Zone") removed; non-admin Name/Email updates blocked on both UI and server (`abort(403)`).
+
+---
+
+## 8. Medical Requests UX & Super Admin System Modules
+- **Medical Requests (`/medical-requests`)**:
+  - Same-day duplicate guard (`Cache::lock` + `startOfDay()`–`endOfDay()` check for `unpaid` + `pending` requests at the same center) + frontend double-submit lock.
+  - Index table displays title-cased Citizen names (`Str::title`), **Doctor** column (`doctorActionBy`), quick filter pills (`All`, `Ready for Doctor`, `Passed`, `Failed`, `Unpaid`), and confirmation modals for Doctor Pass/Fail buttons.
+  - **Super Admin Status Override** (`/medical-requests/{id}`): Super Admin can change finalized `passed` ↔ `failed` statuses with a mandatory audit `reason` (min 5 chars), preserving the original doctor's `doctor_action_by` and logging to `activity_log` + **Status Override Log**.
+- **System Migrations & Cache UI (`/system/migrations`)**:
+  - `App\Http\Controllers\SystemMigrationController` + `resources/views/admin/migrations/index.blade.php`.
+  - Restricted strictly to `super_admin` **AND** permissions `migrations:view`, `migrations:run`, `migrations:cache-clear`.
+  - Allows running `php artisan migrate --force` and `php artisan optimize:clear` from the UI on shared hosting without SSH.
+
+---
+
+## 9. Local & Hosting Configuration Quick Reference
+- **Laravel / PHP**: Laravel `12.x`, `composer.json` pins `"platform": { "php": "8.3.37" }` to match Hostinger; `maatwebsite/excel` is `^3.1` (`3.1.70`).
+- **Local Mailer**: Laragon **Mailpit** (`MAIL_MAILER=smtp`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`).
+- **Timezone**: `APP_TIMEZONE=Asia/Karachi` and `DB_TIMEZONE=+05:00` (`config/database.php`). MySQL `TIMESTAMP` columns store UTC on disk and convert to `+05:00` on Laravel reads.
+- **Deployment**: Hostinger Git Auto-Deployment pulls from `origin/home-laptop-red`; `.github/workflows/main.yml` is set to `workflow_dispatch` (manual-only). Run migrations & cache clear via `/system/migrations` after deploying.
+- **Key Test Suites**: `RoleDashboardsTest`, `MedicalAssistantAndRequestsTest`, `EnhancedProfileTest`, `CitizenRegistrationAndVerificationTest`, `SuperAdminUsersManagementTest`, `SystemMigrationModuleTest`, `LifterChallanTest`, `PaymentSearchTest`.

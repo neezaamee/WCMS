@@ -34,35 +34,52 @@
 @endphp
 <div class="card mb-3">
     <div class="card-header bg-light">
-        <div class="row flex-between-center">
-            <div class="col-4 col-sm-auto d-flex align-items-center pe-0">
-                <h5 class="fs-0 mb-0 text-nowrap py-2 py-xl-0">Issued Challans</h5>
+        <div class="row align-items-center justify-content-between g-2">
+            <div class="col-12 col-sm-auto d-flex align-items-center">
+                <h5 class="fs-0 mb-0 text-nowrap py-1">Issued Challans</h5>
             </div>
-            <div class="col-8 col-sm-auto ms-auto text-end ps-0">
-                <div class="d-flex align-items-center gap-2">
-                    <form action="{{ route('challans.index') }}" method="GET" class="d-flex align-items-center gap-2">
+            <div class="col-12 col-sm-auto ms-auto text-end">
+                <div class="d-flex flex-wrap align-items-center justify-content-sm-end gap-2">
+                    <form action="{{ route('challans.index') }}" method="GET" class="d-flex flex-wrap align-items-center gap-2">
                         @if(request('sort'))
                             <input type="hidden" name="sort" value="{{ request('sort') }}">
                         @endif
                         @if(request('direction'))
                             <input type="hidden" name="direction" value="{{ request('direction') }}">
                         @endif
+                        @if(request('filter'))
+                            <input type="hidden" name="filter" value="{{ request('filter') }}">
+                        @endif
                         <div class="position-relative">
-                            <input class="form-control form-control-sm shadow-none search" type="search" name="search" placeholder="Search Challans..." value="{{ request('search') }}" style="padding-right: 2rem;" />
-                            <span class="fas fa-search position-absolute top-50 end-0 translate-middle-y me-2 text-400"></span>
+                            <input class="form-control form-control-sm shadow-none search" type="search" name="search" aria-label="Search challans by PSID, vehicle, or violator" placeholder="Search Challans..." value="{{ request('search') }}" style="padding-right: 2rem;" />
+                            <span class="fas fa-search position-absolute top-50 end-0 translate-middle-y me-2 text-600"></span>
                         </div>
-                        <select name="per_page" class="form-select form-select-sm shadow-none w-auto" onchange="this.form.submit()">
+                        <select name="per_page" aria-label="Results per page" class="form-select form-select-sm shadow-none w-auto" onchange="this.form.submit()">
                             <option value="20" {{ request('per_page', 50) == 20 ? 'selected' : '' }}>20 per page</option>
                             <option value="50" {{ request('per_page', 50) == 50 ? 'selected' : '' }}>50 per page</option>
                             <option value="100" {{ request('per_page', 50) == 100 ? 'selected' : '' }}>100 per page</option>
                         </select>
                     </form>
-                    <a href="{{ route('challans.create') }}" class="btn btn-falcon-default btn-sm">
+                    <a href="{{ route('challans.create') }}" class="btn btn-falcon-primary btn-sm">
                         <span class="fas fa-plus" data-fa-transform="shrink-3 down-2"></span>
                         <span class="d-none d-sm-inline-block ms-1">Issue Challan</span>
                     </a>
                 </div>
             </div>
+        </div>
+        @php $activeChallanFilter = request('filter', 'all'); @endphp
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top">
+            <span class="fs--2 text-600 fw-semi-bold me-1">Filter:</span>
+            <a href="{{ route('challans.index', array_filter(['search' => request('search'), 'per_page' => request('per_page')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeChallanFilter === 'all' ? 'btn-primary' : 'btn-falcon-default' }}">All</a>
+            <a href="{{ route('challans.index', array_filter(['filter' => 'unpaid', 'search' => request('search'), 'per_page' => request('per_page')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeChallanFilter === 'unpaid' ? 'btn-danger' : 'btn-falcon-default' }}">Unpaid</a>
+            <a href="{{ route('challans.index', array_filter(['filter' => 'paid', 'search' => request('search'), 'per_page' => request('per_page')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeChallanFilter === 'paid' ? 'btn-success' : 'btn-falcon-default' }}">Paid</a>
+            <a href="{{ route('challans.index', array_filter(['filter' => 'bounded', 'search' => request('search'), 'per_page' => request('per_page')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeChallanFilter === 'bounded' ? 'btn-warning' : 'btn-falcon-default' }}">Bounded</a>
+            <a href="{{ route('challans.index', array_filter(['filter' => 'released', 'search' => request('search'), 'per_page' => request('per_page')])) }}"
+               class="btn btn-sm py-0 px-2 fs--2 {{ $activeChallanFilter === 'released' ? 'btn-info' : 'btn-falcon-default' }}">Released</a>
         </div>
     </div>
     <div class="card-body p-0">
