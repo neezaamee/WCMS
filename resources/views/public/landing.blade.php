@@ -13,8 +13,8 @@
 
     <style>
         :root {
-            --ctp-navy: #1A3E6D; /* Primary: Authority & Trust */
-            --ctp-teal: #00A693; /* Secondary: Action & Efficiency */
+            --ctp-navy: #1b3a6b; /* Aligned with Falcon Primary */
+            --ctp-teal: #2c7be5; /* Aligned with Falcon Action Blue */
             --ctp-amber: #FFC000; /* Accent: Highlight & Warning */
         }
 
@@ -33,16 +33,15 @@
             transition: transform 0.3s, box-shadow 0.3s;
         }
         .btn-ctp-teal:hover {
-            background-color: #008f7d;
-            border-color: #008f7d;
+            background-color: #1a68d1;
+            border-color: #1a68d1;
             transform: translateY(-2px);
-            box-shadow: 0 4px 10px rgba(0, 166, 147, 0.4);
+            box-shadow: 0 4px 10px rgba(44, 123, 229, 0.35);
         }
 
         /* Hero Section Styling */
         .hero-section {
-            background: linear-gradient(rgba(26, 62, 109, 0.85), rgba(26, 62, 109, 0.7)), url('placeholder-bg-traffic.jpg') center center/cover;
-            /* Use a relevant, high-res image of Faisalabad traffic/road */
+            background: linear-gradient(135deg, #1b3a6b 0%, #2c7be5 100%);
             color: white;
             padding: 8rem 0;
         }
@@ -102,9 +101,6 @@
 
                     <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
                         @csrf
-                        {# This @csrf Blade directive (if you're using Laravel/Blade,
-       or use the raw Twig equivalent if you're only using Twig)
-       adds the required CSRF token input field. #}
                     </form>
                         </li>
                     @endauth

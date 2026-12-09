@@ -48,7 +48,7 @@ new #[Layout('layouts.main')] class extends Component
                                 @include('auth.components.auth-card-heading-sub-heading')
                             </div>
                             <div class="mt-3 mb-4 mt-md-4 mb-md-5" data-bs-theme="light">
-                                <p class="mb-0 mt-4 mt-md-5 fs-10 fw-semi-bold text-white opacity-75">Read our <a class="text-decoration-underline text-white" href="#!">terms</a> and <a class="text-decoration-underline text-white" href="#!">conditions </a></p>
+                                <p class="mb-0 mt-4 mt-md-5 fs-10 fw-semi-bold text-white opacity-75">Need help? Return to <a class="text-decoration-underline text-white" href="{{ route('login') }}">Login</a></p>
                             </div>
                         </div>
                         <div class="col-md-7 d-flex flex-center">
@@ -64,7 +64,8 @@ new #[Layout('layouts.main')] class extends Component
                                 <div class="row justify-content-center">
                                     <div class="col-sm-8 col-md">
                                         <form wire:submit="sendPasswordResetLink" class="mb-3">
-                                            <input wire:model="email" class="form-control @error('email') is-invalid @enderror" type="email" placeholder="Email address" required autofocus />
+                                            <label class="form-label fs--1 fw-semi-bold" for="forgot_email">Email Address</label>
+                                            <input id="forgot_email" wire:model="email" class="form-control @error('email') is-invalid @enderror" type="email" placeholder="name@example.com" required autofocus autocomplete="email" />
                                             @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                             
                                             <button class="btn btn-primary d-block w-100 mt-3" type="submit">

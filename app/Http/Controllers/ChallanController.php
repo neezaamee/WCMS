@@ -59,6 +59,18 @@ class ChallanController extends Controller
             });
         }
 
+        // Quick status filter
+        $filter = $request->query('filter', 'all');
+        if ($filter === 'unpaid') {
+            $query->where('payment_status', 'unpaid');
+        } elseif ($filter === 'paid') {
+            $query->where('payment_status', 'paid');
+        } elseif ($filter === 'released') {
+            $query->where('status', 'released');
+        } elseif ($filter === 'bounded') {
+            $query->where('status', '!=', 'released');
+        }
+
         $challans = $query->orderBy($sortBy, $sortDir)->paginate($perPage);
             
         return view('app.challans.index', compact('challans'));
